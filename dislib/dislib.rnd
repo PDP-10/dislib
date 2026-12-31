@@ -1,0 +1,2241 @@
+.HYPHEN SYS:HYPHEN
+.NO JUSTIFY
+.RIGHT MARGIN 72
+.FLAG CAPITALIZE
+.TAB STOPS 12,24,36,48
+.TITLE DISLIB Display library reference manual
+
+.center;The Pennsylvania State University
+.center;Engineering Computer Laboratory
+.skip 1
+.center;DECsystem-10
+.skip 1
+.center;DISLIB
+.center;Display Library Package Reference Manual
+.skip 1
+.center;February 1983
+.skip 2
+
+
+.HEADER LEVEL 1 GENERAL DESCRIPTION
+.PARAGRAPH 0
+DISLIB is a system of subroutines designed to provide easy access
+from Fortran to the DEC 340 display scope.  DISLIB works with the
+concept of a "picture"; a picture is a single logical
+unit of display.
+Various operations may be performed on pictures, such 
+as definition, modification, and deletion. 
+Picture storage is allocated dynamically.
+All details of storage allocation and management are handled by DISLIB.
+Thus the Fortran programmer can concentrate on the details of his problem
+program.
+
+.HEADER LEVEL 2 Loading Instructions
+
+.PARAGRAPH
+In order to load DISLIB the following sequence is necessary:
+.SKIP 1
+.INDENT 10
+&.LOAD  yours,REL:DISLIB/SEARCH
+.SKIP 1
+where "yours" is the list of your programs calling the DISLIB package.
+
+.HEADER LEVEL 2 Programming Examples
+
+.PARAGRAPH
+A  number of examples of DISLIB programs are in area
+FOR: (the Fortran library) under the name DISP??.  DISP01
+is the simplest example, DISP02 is a little longer and
+so forth.
+It is suggested that these programs be printed and executed by
+the novice DISLIB user.
+
+
+.subttl Initialization
+.test page 15
+.HEADER LEVEL 1 DESCRIPTION OF SUBROUTINES
+.HEADER LEVEL 2 Initialization
+
+.skip 2
+.test page 15
+Name: INITT		Mnemonic: INITializaTion
+.INDEX <INITT
+.SKIP 1
+Calling sequence:
+.SKIP 1
+	CALL INITT
+.SKIP 1
+Description:
+.left margin 3
+This subroutine ^&must\& be called prior to the call of any other
+subroutine in the DISLIB package.
+Failure to call this routine may result in run-time failure in a number of
+ways.  Typically the call would be the first statement in
+a program.
+
+.PARAGRAPH
+This subroutine can also be called to terminate use of the display.  It
+erases the screen and returns the display to the monitor pool of free
+devices.  It also frees all dynamic storage used by any initialized
+display pictures.
+.left margin 0
+
+.subttl Picture Definition and display
+.test page 15
+.HEADER LEVEL 2 Picture Definition and display
+.INDEX Picture definition
+
+.PARAGRAPH
+A ^&picture\& can be defined as the smallest unit of
+display which can be individually manipulated (this is not quite
+true; see the point modify subroutines).  A picture consists of a
+set of points and lines which are logically related.  Any number of
+pictures may be defined and displayed simultaneously; however storage
+limitations put an upper bound on the order of thirty.
+Pictures may be independently defined, displayed, modified and deleted.
+
+.PARAGRAPH
+Most picture-controlled graphics routines require a ^&picture pointer\& as an argument.   This is a single word variable of any type which determines which picture is being
+referenced.  The convention is that the first argument of a picture
+controlled routine is the picture pointer.
+A picture pointer must be initialized after calling INITT
+and before calling the picture controlled graphics subroutines.  This
+initialization can be done in two ways.
+The first is simply to set the picture pointer to zero.
+The second takes advantage of the fact that a picture can have a
+name; this way is to set the picture pointer to a character string:
+.skip 1
+.indent 5
+PICT='name'
+.skip 1
+'name' may be anything the programmer chooses; most typically it is the
+same as the Fortran name of the variable.
+Giving a picture a name will help identify it in diagnostic messages.
+If the picture pointer is set to zero rather than a character string
+the DISLIB system will make up a name for it.
+
+.paragraph
+Scaling of the picture is determined by setting the virtual and
+screen windows.  The virtual window is an imaginary boundary;
+it is defined in the units used to measure the objects being described.
+Objects appearing outside the virtual window will not appear.
+The screen window is the part of the physical screen into which the
+virtual window is mapped.  The screen window is measured in raster units;
+the physical screen extends from 0 to 1023 rasters in both X and Y directions.
+Any screen window must be wholely contained within the physical screen.
+The initial virtual window extends from 0.0 to 1023.0 in both X and Y;
+the initial screen window extends from 0 to 1023 in both coordinates.
+The virtual and screen windows are set by calls to VRWNDO and
+SCWNDO, respectively.
+
+.paragraph
+Intensity of the picture may be varied from 0 to 15.
+The default intensity is 10; this may be changed by a call
+to SETINT.
+The picture will not be displayed until a specific  request is made to
+display it; this is done through the DISPLAY or  DYNADD subroutines.
+A picture may be enabled or disabled for detection by the light pen.
+The default is to be enabled; this may be changed by calling SETLP.
+
+.PARAGRAPH
+The picture-pointer is actually the machine address of a "picture
+control block" (PCB) which contains information about the
+picture.  The PCB is allocated from dynamic free core;
+care should be taken not to destroy the picture-pointer as this would
+effectively lose the core allocated by the picture (as far as the Fortran
+program is concerned).
+In addition to the PCB, a minimum of 100 words is initially allocated for display instruction storage;
+this may be changed by calling PICTUR.
+
+.paragraph
+Under some conditions it is desirable to insure that dynamic free
+storage is available.  The primary example of this is a real time job
+running locked in core; it is not possible to expand core when
+a job is locked.  The preallocation can be done through a call to the
+ALCORE subroutine:
+.skip 1
+.indent 10
+CALL ALCORE(NWORDS)
+.SKIP 1
+Note: this is a Fortran rather than a DISLIB subroutine.
+NWORDS is the number of words to reserve; on return form this subroutine
+at least this much storage will be available in a common pool.
+The common pool is used by the DISLIB system, for device
+I/O buffers and for any other subroutines requiring dynamic free
+core.  The amount of core required by a picture can be estimated
+using the LPICT function; there is an additional 25 words (approximately)
+required for the PCB.
+
+.skip 2
+.test page 30
+Name: PICTUR		Mnemonic: define a PICTURe
+.INDEX <PICTUR
+.SKIP 1
+Calling sequence:
+.skip 1
+	CALL PICTUR(PLOT,'name',ISIZE)
+.SKIP 1
+.left margin 12
+.indent -9
+PLOT	is the "picture-pointer" to be used in future calls to picture
+controlled graphics routines.
+.indent -9
+'name'	is the name the Fortran programmer wishes to give to this picture; it will identify the picture in diagnostic messages.  'name'
+should be enclosed in quotes or the name may also be specified as a
+Fortran variable containing character data.
+.indent -9
+ISIZE	is optional and is the initial size of the display buffer for
+this picture.  
+Use of this parameter allows the Fortran programmer to efficiently
+control the dynamic core allocation of the display buffer.
+.skip 1
+.LEFT MARGIN 3
+.indent -3
+Description:
+.skip 1
+A call to PICTUR has the following effects:
+
+.list
+
+.le;If the picture is being displayed at the time of the call, it
+is removed from the active display list.  
+
+.le;The display buffer if any is returned to dynamic free storage.
+
+.le;The scaling of the picture is set up to be 0.0 - 1023.0 in both
+X and Y axes.
+
+.le;The light pen is enabled, and the intensity is set to 10.
+.end list
+
+.paragraph
+Calling this subroutine is required only if it is desired that
+the initial size of the display buffer be set.
+
+.skip 1
+.indent -3
+Restrictions:
+.skip 1
+Unlike the rest of DISLIB, picture pointers may not be initialized to
+a character string prior to calling PICTUR.  They must instead be set
+to zero.
+.skip 1
+.indent -3
+Associated messages:
+.skip 1
+?Warning - argument not zero or valid picture pointer
+.break
+The first argument to PICTUR is not zero or a previously defined
+picture pointer.  The probable cause is that the programmer has forgotten
+to zero the picture pointer.
+.left margin 0
+
+.skip 2
+.test page 15
+.INDEX <PICRST
+Name: PICRST		Mnemonic: PICture ReSeT
+.SKIP 1
+Calling sequence:
+.SKIP 1
+	CALL PICRST(PICPNT)
+.SKIP 1
+.left margin 12
+.indent -9
+PICPNT	A valid picture pointer.
+.SKIP 1
+.left margin 3
+.left -3
+Description:
+
+.skip 1
+PICRST will kill a picture.  If the picture is being displayed;
+it is removed from the display list.  All dynamic storage associated
+with the picture is returned to the free storage list.  The 
+picture pointer PICPNT is set to zero.
+Conceptually, this subroutine differs from PICTUR in
+that PICTUR returns a null picture; this subroutine
+completely deletes the picture.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX Picture display
+.INDEX <DISPLAY
+Name: DISPLAY		Mnemonic: DISPLAy  picture(s)
+.skip 1
+Calling sequence:
+.skip 1
+	CALL DISPLAY(PICTURE-POINTER,...,PICTURE-POINTER)
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+Any number of arguments may be supplied in a call to DISPLAY;
+each argument must be a valid picture-pointer.
+If an argument has not been defined,
+an error message is printed and execution is continued.  If
+no arguments are supplied to DISPLAY, all picture
+controlled graphics are removed from display.
+
+.PARAGRAPH
+NOTE: The actual name of the subroutine is "DISPLA", however
+the compiler will ignore all characters in a variable name after the
+sixth, so "DISPLAY" may be used in a Fortran program.
+
+.SKIP 1
+.INDENT -3
+Associated messages:
+
+.skip 1
+?Argument _#n not defined as picture
+.break
+?Picture reference deleted
+.break
+One of the arguments was not a valid picture pointer.  The argument
+has been ignored.
+.SKIP 1
+?Device DIS is not available
+.break
+The display is not available to this job.  Execution of the program
+will continue.
+.skip 1
+?No free IO channels 
+.break
+There are no free software IO channels.  A maximum of 
+fifteen IO channels may be in use; one for each device or file
+currently open.  Execution of the program will continue.
+.left margin 0
+
+.skip 2
+.test page 30
+Name: DYNADD		Mnemonic: DYNamic ADD
+.SKIP 1
+.INDEX <DYNADD
+Calling sequence:
+.SKIP 1
+	CALL DYNADD(PICPNT)
+.SKIP 1
+.left margin 12
+.left -9
+PICPNT	A valid picture pointer
+.skip 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+The picture is dynamically added to the current display list
+without removing any of the pictures already displayed.
+If there are no other pictures being displayed,
+this routine functions like DISPLAY.
+.SKIP 1
+.INDENT -3
+Associated messages:
+.skip 1
+?Device DIS is not available
+.break
+The display is not available to this job.  Execution continues.
+.skip 1
+?No free IO channels
+.break
+There are no free software IO  channels.  A maximum of fifteen
+IO channels may be in use; one for each device or file
+currently open.  Execution of the program will continue.
+.left margin 0
+
+.skip 2
+.test page 15
+.INDEX <DYNREM
+Name: DYNREM		Mnemonic: DYNamic REMove
+.SKIP 1
+Calling sequence:
+.SKIP 1
+	CALL DYNREM(PICPNT)
+.SKIP 1
+.left margin 12
+.left -9
+PICPNT	A valid picture pointer.
+.skip 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+The picture is removed from the list of pictures being displayed
+now.  If the picture was not being displayed, the routine has
+no effect.
+DYNREM does not modify the picture; it is used simply to remove a picture from display.
+The picture may be displayed at a later time (through a call to DYNADD or DISPLAY)
+if desired.  PICRST should be used to reset the picture.
+.left margin 0
+
+.subttl Plotting Level Routines
+.test page 12
+.header level 2 Plotting Level Routines
+.INDEX Plotting level routines
+
+.paragraph
+The following six subroutines are the basic operations
+with which any picture is defined.  All subroutines that add data to 
+the display, at some level or another, call these subroutines.  
+There are two forms of the subroutines: absolute coordinate,
+where the coordinate specified is absolute with respect to the virtual window, and relative, where the coordinate specified
+is relative to the last position of the beam.  In all cases the
+new beam position becomes the coordinate specified in the calling
+statement.
+.header level 3 Absolute coordinate routines
+
+
+.skip 2
+.test page 15
+.INDEX <MOVA
+Name: MOVA			Mnemonic: MOVe Absolute
+.SKIP 1
+Calling sequence:
+.skip 1
+	CALL MOVA(PLOT,X,Y)
+.SKIP 1
+.left margin 12
+.indent -9
+PLOT	a valid picture-pointer.
+
+.indent -9
+X	X-axis coordinate
+
+.indent -9
+Y	y-axis coordinate
+
+.left margin 3
+.skip 1
+.INDENT -3
+Description:
+.skip 1
+This routine moves the beam to the coordinate specified relative
+to the scaling of the screen.
+.left margin 0
+
+
+.skip 2
+.test page 15
+.INDEX <PNTA
+Name: PNTA			Mnemonic: PoiNT Absolute
+.SKIP 1
+Calling sequence:
+.SKIP 1
+	CALL PNTA(PLOT,X,Y)
+.SKIP 1
+.left margin 12
+.indent -9
+PLOT	A valid picture-pointer.
+
+.indent -9
+X	X-axis coordinate
+
+.indent -9
+Y	Y-axis coordinate
+.SKIP 1
+.left margin 3
+.indent -3
+Description:
+.skip 1
+A  point is plotted at the coordinate specified, which then
+becomes the new beam position.
+.left margin 0
+
+
+.SKIP 2
+.test page 15
+.INDEX <DRWA
+Name: DRWA			Mnemonic: DRaW Absolute
+.SKIP 1
+Calling sequence:
+.SKIP 1
+	CALL DRWA(PLOT,X,Y)
+.SKIP 1
+.left margin 12
+.left -9
+PLOT	A valid picture-pointer
+
+.left -9
+X	X-axis coordinate
+
+.left -9
+Y	Y-axis coordinate
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.skip 1
+This subroutine draws a vector to the specified coordinate
+relative to the scaling of the screen.  The end point of the
+vector is the new beam position.
+.left margin 0
+
+.TEST PAGE 30
+.header level 3 Relative coordinate routines
+.par
+For the following three routines, the coordinate specifed
+is relative to the current position of the beam.
+.left margin 0
+
+
+.SKIP 2
+.test page 15
+.INDEX <MOVR
+Name: MOVR			Mnemonic: MOVe Relative
+.SKIP 1
+Calling sequence:
+.SKIP 1
+	CALL MOVR(PLOT,DX,DY)
+.SKIP 1
+.left margin 12
+.left -9
+PLOT	A valid picture-pointer
+
+.left -9
+DX	displacement along X-axis
+
+.left -9
+DX	displacement along Y-axis
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.paragraph
+This subroutine moves the beam by the displacement specified in
+its arguments.
+.left margin 0
+
+
+.Skip 2
+.test page 15
+.INDEX <PNTR
+Name: PNTR			Mnemonic: PoiNT Relative
+.SKIP 1
+Calling sequence:
+.skip 1
+	CALL PNTR(PLOT,DX,DY)
+.SKIP 1
+.left margin 12
+.indent -9
+PLOT	a valid picture pointer
+
+.indent -9
+DX	displacement along X-axis
+
+.indent -9
+DY	displacement along Y-axis
+.skip 1
+.left margin 3
+.INDENT -3
+Description
+.paragraph
+The beam position is moved and a point plotted.
+.left margin 0
+
+
+.SKIP 2
+.test page 15
+Name: DRWR			Mnemonic: DRaW Relative
+.INDEX <DRWR
+.SKIP 1
+Calling sequence:
+	CALL DRWR(PLOT,DX,DY)
+.SKIP 1
+.left margin 12
+.left -9
+PLOT	A valid picture-pointer
+
+.left -9
+DX	displacement along X-axis
+
+.left -9
+DY	displacement along Y-axis
+
+.skip 1
+.left margin 3
+.left -3
+Description:
+.par
+A vector is drawn along the given displacement.  The end
+point of the vector becomes the new beam position.
+.left margin 0
+
+.subttl Light Pen
+.test page 15
+.header level 2 Light Pen
+.par
+Graphics input is provided by the light pen routines.
+Devices other than the light pen have been connected to the scope.
+These include a joystick, data tablet, and mouse.
+The other devices are upward compatible with the light pen.
+The lightpen is limited in that it detects vectors drawn on the screen.
+No lightpen detect can occur from an unlit area on the screen.
+The other input devices can all provides detects anywhere on the screen
+regardless of what is being displayed.
+
+.skip 2
+.test page 30
+.INDEX Light pen input
+.INDEX <LTPEN
+Name: LTPEN		Mnemonic: LighT PEN
+.SKIP 1
+Calling sequence:
+.SKIP 1
+	CALL LTPEN(PICPNT,LDET,X,Y)
+.SKIP 1
+.left margin 12
+.left -9
+PICPNT	A valid picture pointer
+
+.left -9
+IDET	A LOGICAL  variable, .TRUE. if a detect occurred .FALSE.
+if a detect did not occur.
+
+.left -9
+X	The X-axis coordinate of the detect
+
+.left -9
+Y	The Y-axis coordinate of the detect
+.skip 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+This subroutine can be used to determine if a light pen detect
+has occurred, and if so to return the coordinate of the detect.
+The coordinate returned is relative to the scaling of the
+picture pointer PICPNT.  The detect will not
+necessarily have occurred in the picture PICPNT.
+.SKIP 1
+.INDENT -3
+Restrictions:
+.par
+If no display is in progress, the routine will always return
+with LDET equal to .FALSE.
+.left margin 0
+
+.skip 2
+.test page 20
+.INDEX <LPWAIT
+Name: LPWAIT		Mnemonic: Light Pen WAIT
+.skip 1
+Calling sequence:
+.skip 1
+	CALL LPWAIT(IX,IY)
+.skip 1
+.left margin 12
+.left -9
+IX	The coordinates of the light pen detect (raster units).
+
+.left -9
+IY
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+The LPWAIT subroutine can be used to wait for a light pen detect.
+The job will sleep until a light pen detect occurs.
+Use of this subroutine is the best way to wait for a light pen detect.
+The raster coordinates returned by this subroutine may be converted
+to scaled coordinates by a call to the subroutine RSTOSC.
+The subroutine LPRST should be called after processing the light pen detect if multiple
+detects are not desired, i.e. as when processing a menu.
+.left margin 0
+
+.skip 2
+.test page 15
+.INDEX <LPRST
+Name: LPRST		Mnemonic: Light Pen ReSeT
+.skip 1
+Calling sequence:
+.skip 1
+	CALL LPRST
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+This subroutine can be used to clear the light pen.  It should be
+called after processing a light pen detect but before again calling
+a light pen input subroutine (LTPEN, LPWAIT, etc.).
+This subroutine should be used when it is not desirable to process
+multiple detects, for example, when the light pen is used to control
+the program via a menu.
+.left margin 0
+
+
+.subttl Character generation
+.test page 10
+.INDEX Character generation
+.header level 2 Character generation
+.paragraph
+Several subroutines are supplied to plot character information.  The
+entire printable ASCII character set (except for lower case) is in
+the default character set.  Other character sets, including one with
+lower case, may be requested by calling the appropriate subroutine.
+This is a load time function only, the actual call need not be executed
+in the program.  Only one character set may be used by the program;
+otherwise a multiply defined global will result.
+
+.skip 2
+.test page 30
+Name: CHRPLT		Mnemonic: CHaRacter PLoT
+.INDEX <CHRPLT
+.SKIP 1
+Calling sequence:
+.s 1
+	CALL CHRPLT(PICT,STRING,NCHAR)
+.SKIP 1
+.left margin 12
+.left -9
+PICT	A valid picture pointer
+
+.left -9
+STRING	A string of ASCII characters, left justified
+
+.left -9
+NCHAR	The number of characters in STRING
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+Characters are plotted at the current beam position.  The size of the character depends on
+the character set in use; it is independent of the scaling of
+the picture.  For the standard character sets, the size is about 
+#.11 inches high by .073 inches wide (12 raster units by 8 raster units).
+A space of about .055 inches (6 raster units) is left between
+characters. The characters plotted are not subject to the normal clipping
+of pictures; if an attempt is made to plot off the screen the characters
+will appear at the left hand edge of the screen one line down.  CHRPLT
+is significantly faster and uses less storage than SYMBOL;
+therefore it should be used for any application not requiring non-standard
+character size or orientation.
+If NCHAR is negative, the absolute value of NCHAR is the number of 
+characters in the string, and the character string is plotted with the
+end point being the current beam position.  In this case the beam 
+position is not moved.
+.SKIP 1
+.INDENT -3
+Restrictions:
+.par
+The beam position must be inside the current screen window
+prior to calling CHRPLT.  If it is not, the character
+string will not be plotted and  an error message generated.
+.SKIP 1
+.INDENT -3
+Associated messages:
+.skip 1
+?Invalid number of characters
+.skip 1
+The number of characters specified in a call to CHRPLT was
+not in the range of 1 to 100.
+.skip 2
+?Outside screen window
+.skip 1
+CHRPLT was called with the beam position outside the screen
+window.  The character string will not be plotted.
+.left margin 0
+
+.skip 2
+.test page 30
+Name: SYMBOL		Mnemonic: SYMBOL generation
+.INDEX <SYMBOL
+.SKIP 1
+Calling sequence:
+.s 1
+	CALL SYMBOL(PICT,STRING,NCHAR,X,Y,SIZE,THETA)
+.SKIP 1
+.left margin 12
+.left -9
+PICT	A valid picture pointer
+
+.left -9
+STRING	The string to be plotted, consisting of left-justified ASCII characters
+
+.left -9
+NCHAR	The number of characters in STRING
+
+.left -9
+X	The starting X-coordinate for the character string
+
+.left -9
+Y	The starting Y-coordinate for the character string
+
+.left -9
+SIZE	The size of the characters, relative to the current scaling
+
+.left -9
+THETA	The rotation, in radians, to be applied to the entire string.
+
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+This subroutine will plot a series of characters on the screen.
+The absolute value of NCHAR is the number of characters to be plotted.
+If NCHAR is positive, the string will be plotted starting at the (X,Y)
+coordinate specified; if NCHAR is negative the end point of the string
+will be the  (X,Y) coordinate specified.   The characters will be SIZE
+units high; SIZE is relative to the current scaling in the Y direction.
+This holds even if the character string is rotated.
+The size of the characters  is in the same ratio as
+those generated by CHRPLT; i.e. if the character is 12 units high the width will be 8 units, with a
+space of 6 units left between each character.
+The actual width of the characters is independent of the
+scaling in the X-direction.
+The characters are subject to the 
+normal clipping of a picture; i.e. if the characters should be plotted
+outside the virtual window they will not appear.
+The characters may be compressed or expanded by calling the SETDST
+subroutine.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <NUMPLT
+Name: NUMPLT		Mnemonic: NUMber PLoT
+.skip 1
+Calling sequence:
+.skip 1
+	CALL NUMPLT(PICT,VALUE,NDIGIT)
+.skip 1
+
+.left margin 12
+.left -9
+PICT	A valid picture pointer
+
+.left -9
+VALUE	The floating point number to be plotted.
+
+.left -9
+NDIGIT	The minimum number of significant digits to be plotted.
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+A floating point number is converted to a character string and then 
+plotted using CHRPLT.  Therefore the restrictions of CHRPLT with
+respect to beam position also hold.  The algorithm for converting
+the floating point number to a character string is the same as for
+NUMBER.
+If NDIGIT is negative, the absolute value of NDIGIT is the number
+of significant digits, and the string is plotted with the end point
+at the current beam position.  In this case, the beam position is
+not moved.
+.skip 1
+.indent -3
+Restrictions: 
+.skip 1
+The number of significant digits must be in the range 1 to 9.
+.skip 1
+.indent -3
+Associated messages: (see also CHRPLT)
+.skip 1
+?Number of significant digits invalid
+.skip 1
+The number of significant digits is not in the range 1 to 9.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <NUMBER
+Name: NUMBER		Mnemonic: NUMBER
+.skip 1
+Calling sequence:
+.skip 1
+	CALL NUMBER(PICT,VALUE,NDIGIT,X,Y,SIZE,THETA)
+.skip 1
+.left margin 12
+.indent -9
+PICT	A picture pointer
+
+.indent -9
+VALUE	Floating point number to be plotted.
+
+.indent -9
+NDIGIT	Minimum number of significant digits to be used.
+The maximum number of character positions used will be NDIGIT+6
+(leaving room for a minus sign, a decimal point, and a 4 character
+exponent).
+
+.indent -9
+X	The starting or ending X coordinate for the character string.
+
+.indent -9
+Y	The starting or ending Y coordinate for the character string.
+
+.indent -9
+SIZE	Size of characters to be plotted, relative to the current scaling in the Y direction.
+
+.indent -9
+THETA	The rotation, in radians, to be applied to the entire character string.
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+A floating point number is converted to a character string and plotted
+using SYMBOL.  X, Y, SIZE, and THETA are passed to SYMBOL 
+without modification.  If NDIGIT is negative, the end point of the character
+string will be the specified (X,Y) coordinates.  The floating point
+number is converted to characters using the Fortran ENCODE processor
+according to the following algorithm: let N equal the number of significant
+digits requested and P equal the power of ten of the argument, i.e.
+10**P LE VALUE LE 10**(P+1).  If the absolute value of P is greater
+than 4, use the FORMAT (1PE(N+5).(N-1)).  Otherwise, use the
+FORMAT (FW.D).  If P is greater than or equal to  0, W=MAX(P,N)+3 and D=MAX(0,N-P-1).
+If P is less than zero, use W=N-P+2 and D=N-P-1.  This will result
+in a character string of minimum length but having the required number
+of significant digits.
+.skip 1
+.indent -3
+Associated messages:
+.skip 1
+?Number of significant digits invalid
+.break
+The absolute value of NDIGIT, the number of significant digits,
+is not in the range 1 through 9.
+.left margin 0
+
+.skip 2
+.test page 15
+Name: DLCSET		Mnemonic: Display Lower Case SET
+.INDEX <DLCSET
+.SKIP 1
+Calling sequence:
+.skip 1
+	CALL DLCSET
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+A special character set,including all lower case characters,
+may be requested by calling this subroutine.  The call performs a
+load time function only; it need not be actually executed in the
+program to get the lower case character set.
+The lower case character set will require slightly more storage than
+the default character set.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <SETDST
+Name: SETDST		Mnemonic: SET DiSTortion value
+.skip 1
+Calling sequence:
+.skip 1
+	CALL SETDST(VALUE)
+.skip 1
+.left margin 12
+.left -9
+VALUE	A floating point number between 0.1 and 10.0
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+SETDST will set the multiplier for the width of characters drawn
+by SYMBOL and NUMBER; it does not affect characters drawn by CHRPLT
+or NUMPLT.  If SETDST is greater than 1.0, characters will appear
+to be wider than  normal; if it is less than 1.0 they will appear
+to be narrower than normal.  SETDST does not affect the height
+of the characters.  SETDST sets the multiplier for all characters
+regardless of what picture they may be in.
+.skip 1
+.indent -3
+Default values:
+.skip 1
+If SETDST is not called, the default value is 1.0
+.skip 1
+.indent -3
+Restrictions:
+.skip 1
+VALUE must be between 0.1 and 1.0
+.skip 1
+.indent -3
+Associated messages
+.skip 1
+?Distortion value out of range
+.skip 1
+VALUE is not a floating point number in the range 0.1 to 10.0
+.left margin 0
+
+.test page 30
+.subttl Windowing
+.header level 2 Windowing
+.skip 2
+.INDEX <SCALING
+Name: SETSCL		Mnemonic: SET SCaLing
+.SKIP 1
+.INDEX <SETSCL
+Calling sequence:
+.skip 1
+	CALL SETSCL(PLOT,XMAX,XMIN,YMAX,YMIN)
+.SKIP 1
+
+.left margin 12
+.left -9
+PLOT	A valid picture pointer
+
+.left -9
+XMAX	Maximum X coordinate of virtual window
+
+.left -9
+XMIN	Minimum X coordinate of virtual window
+
+.left -9
+YMAX	Maximum Y coordinate of virtual window
+
+.left -9
+YMIN	Minimum Y coordinate of virtual window
+.SKIP 1
+.left margin 3
+.INDENT  -3
+Description:
+.par
+This subroutine sets the extent of the virtual window.  It
+is functionally identical to VRWNDO.
+No data plotted outside the extents specified will appear on the screen.
+The virtual window is mapped into the screen window set
+by a call to SCWNDO;
+care should be taken that this does not distort the data.
+.SKIP 1
+.INDENT -3
+Default values:
+.par
+The default values for XMAX,XMIN,YMAX, and YMIN
+in that order are 1023.0, 0.0, 1023.0, and 0.0.
+.SKIP 1
+.INDENT -3
+Restrictions:
+.par
+XMAX must be greater than XMIN, YMAX must be greater
+than YMIN.  The diference between maximum and minimum must
+exceed 1.0E-35.
+.SKIP 1
+.INDENT -3
+Associated Messages:
+.SKIP 1
+?Difference in scaling parameters too small or negative
+.SKIP 1
+The conditions that XMAX>XMIN+1.0E-35 and YMAX>YMIN+1.0E-35
+have not been held.  The subroutine call is ignored.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <SCWNDO
+Name: SCWNDO		Mnemonic: SCreen WiNDOw
+.SKIP 1
+Calling sequence:
+.skip 1
+	CALL SCWNDO(PICT,IX,IXL,IY,IYL)
+.SKIP 1
+.left margin 12
+.left -9
+PICT	A valid picture pointer
+
+.left -9
+IX	Minimum X coordinate of screen window in raster units
+
+.left -9
+IXL	Length of screen window in X direction in raster units
+
+.left -9
+IY	Minimum Y coordinate of screen window in raster units
+
+.left -9
+IYL	Length of screen window in Y direction in raster units
+
+.SKIP 1
+.left margin 3
+.left -3
+Description:
+.par
+SCWNDO  sets the screen window for a picture.  No data plotted
+for the picture will appear outside the screen window.  The scaling
+parameters set by a call to VRWNDO or SETSCL correspond
+to the scaled extents of the screen window.
+
+.SKIP 1
+.INDENT -3
+Default values:
+.par
+If SCWNDO is not called, the default values are
+IX=IY=0 and IXL=IYL=1023. This corresponds to the
+screen window being the entire screen.
+
+.SKIP 1
+.INDENT -3
+Restrictions
+.par
+The quantities IX, IY, IX+IXL, IY+IYL  must all be
+in the range 0 to 1023.
+
+.skip 1
+.indent -3
+Associated messages:
+.skip 1
+?Window parameters invalid
+.skip 1
+The arguments specified in a call to SCWNDO
+do not obey the above restriction.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <VRWNDO
+Name: VRWNDO		Mnemonic: ViRtual WiNDOw
+.skip 1
+Calling sequence:
+.skip 1
+	CALL VRWNDO(PLOT,X,XL,Y,YL)
+.SKIP 1
+.left margin 12
+.left -9
+PLOT	A valid picture pointer
+
+.left -9
+X	The minimum scaled X coordinate of the virtual window
+
+.left -9
+XL	The extent of the scaled virtual window in the X direction
+
+.left -9
+Y	The minimum scaled Y coordinate of the virtual window.
+
+.left -9
+YL	The extent of the scaled virtual window in the Y direction.
+.skip 1
+.left margin 3
+.left -3
+Description:
+.par
+VRWNDO sets the virtual window for a given picture.  No data
+plotted outside the extents specified in a call to VRWNDO
+will appear on the screen.  The virtual window is mapped into the
+screen window; care should be taken that this does not distort the
+data potted.
+
+.SKIP 1
+.INDENT -3
+Default values:
+.par
+If VRWNDO is not called, the default values are
+X=Y=0.0 and XL=YL=1023.0
+
+.skip 1
+.INDENT -3
+Restrictions:
+.par
+Both XL and YL must be greater than 0.
+
+.skip 1
+.INDENT -3
+Associated messages
+.skip 1
+?Window length must be greater than 0
+.skip 1
+Either XL or YL is less than or equal to zero.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <RSTOSC
+Name: RSTOSC		Mnemonic: RaSter TO SCale
+.skip 1
+Calling sequence:
+.skip 1
+	CALL RSTOSC(PICT,IX,IY,SX,SY)
+.skip 1
+.left margin 12
+.indent -9
+PICT	A valid picture pointer.
+
+.indent -9
+IX	A raster coordinate supplied by the user (in the range 0 to 1023)
+
+.indent -9
+IY	A raster coordinate supplied by the user.
+
+.indent -9
+SX	A scaled coordinate returned by the subroutine.
+
+.indent -9
+SY	A scaled coordinate returned by the subroutine.
+
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+RSTOSC converts raster coordinates to scaled coordinates.
+IX and IY are raster coordinates supplied to the subroutine; SX and
+SY are the corresponding scaled coordinates returned to the caller.
+(The scaling is as defined by the current virtual and screen windows
+of PICT.)  The subroutine makes no check on the validity of IX and IY.
+.left margin 0
+
+.skip 2
+.test page 15
+.INDEX <SCTORS
+Name: SCTORS		Mnemonic: SCale TO RaSter
+.skip 1
+Calling sequence:
+.skip 1
+	CALL SCTORS(PICT,SX,SY,IX,IY)
+.skip 1
+.left margin 12
+.left -9
+PICT	A valid picture pointer.
+
+.left -9
+SX	A scaled X-coordinate
+
+.left -9
+SY	A scaled Y-coordinate
+
+.left -9
+IX	A raster X-coordinate
+
+.left -9
+IY	A raster Y-coordinate
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+SCTORS converts scaled coordinates to raster coordinates. SX and SY
+are scaled coordinates passed to the subroutine.  IX and IY are the
+corresponding raster coordinates returned by the subroutine.  No check
+is made for the validity of SX and SY, i.e. if SX and SY are outside
+the current virtual window then IX and IY will be outside the screen window.
+.left margin 0
+
+.subttl Menu generation
+.test page 20
+.header level 2 Menu generation
+.INDEX Menu generation
+.paragraph
+A set of subroutines exist to generate and process menus on the screen.
+A menu is a collection of character strings which are used to control
+the program via the light pen.  
+A typical setup would be to call MENGEN to generate a menu, a light
+pen routine to see if a light pen detect has occurred and MENIDX to find
+which menu entry was detected.
+The appropriate code would be called to process the light pen detect
+(possibly by using the index returned by MENIDX as the index for a
+computed GO TO).  MENRST would then be called to reset the
+light pen before again calling a light pen subroutine.
+
+.paragraph
+The area where a menu is to appear on the screen is specified by calling
+SCWNDO before calling MENGEN.
+The menu will appear completely within the screen window.
+The character strings will be compressed or expanded as necessary to
+fit the window; thus it is essential to set a reasonable screen window for
+the particular menu desired.
+
+.paragraph
+It is possible to have multiple menus appearing on the screen at one
+time; the only restrictions are that the screen windows of the menus
+not overlap and that there be a distinct work array used for each
+menu.
+If multiple menus are used, the procedure would be to call MENIDX for each
+menu on every light pen detect.
+
+.paragraph
+An example of the use of the menu generation subroutines is in area
+FOR: on disk under the name DISP04.F4.
+
+.skip 2
+.test page 30
+.INDEX <MENGEN
+Name: MENGEN		Mnemonic: MENu GENeration
+.skip 1
+Calling sequence:
+.skip 1
+	CALL MENGEN(PICT,LABEL,NCHAR,NROW,NCOL,IWORK)
+.skip 1
+
+.left margin 12
+.indent -9
+PICT	A picture pointer where menu is to be stored
+
+.indent -9
+LABEL	An array containing the character data to be used for the
+menu.  The dimensions of LABEL are determined from NCHAR, NROW, and NCOL.
+
+.indent -9
+NCHAR	The length of characters of the longest entry in LABEL.
+
+.indent -9
+NROW	The number of rows for the menu matrix to be generated.  NROW
+equal 1 will have a single row for the menu.
+
+.indent -9
+NCOL	The number of columns for the menu matrix to be generated.  NCOL
+equal 1 will generate a single column for the menu.
+
+.indent -9
+IWORK	A work array of dimension 14 to be used by MENGEN and passed to
+MENIDX and MENRST.  One array is required for each menu generated.
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+MENGEN will generate a menu matrix of character strings to be 
+plotted on the scope.
+The menu may be used to control the program through the use of the 
+light pen.  LABEL is an array containing the character data to be used
+for the menu.  NCHAR is the length in characters of the longest string.
+Since up to 5 characters can be stored in one word, (NCHAR+4)/5
+words are required to store each label entry.  LABEL should be dimensioned
+long enough to hold NROW*NCOL entries.
+
+.paragraph
+MENGEN will fill the entire screen window with the menu; typically
+a call to MENGEN is preceded by a call to SCWNDO to set the part
+of the screen the menu is to occupy.  Since the character strings
+may be compressed or expanded to fit the entire screen window; it is
+essential that the screen window be reasonable for the menu chosen.
+MENGEN will leave a blank between consecutive entries on one row.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <MENIDX
+Name: MENIDX		Mnemonic: MENu InDeX
+.skip 1
+Calling sequence:
+.skip 1
+	CALL MENIDX(PICT,IX,IY,IWORK,INDEX)
+.skip 1
+.left margin 12
+
+.indent -9
+PICT	The picture pointer on which the menu was drawn.
+
+.indent -9
+IX	The X-coordinate of the last light pen detect in raster units.
+
+.indent -9
+IY	The Y-coordinate of the last light pen detect in raster units.
+
+.indent -9
+IWORK	An array dimensioned 14 which has been initialized by MENGEN.
+
+.indent -9
+INDEX	The index into the label array corresponding to the menu entry
+which was detected using the light pen.  If INDEX is zero, the light 
+pen detect did not occur within the menu.
+.left margin 3
+.skip 1
+.indent -3
+Description:
+.par
+MENIDX will determine if the last light pen detect occurred within a
+menu generated by MENGEN. If it did, MENIDX will return the index
+corresponding to the menu entry detected.
+A box will be drawn around the menu entry on the screen to indicate
+that the light pen detect has been recognized.
+.left margin 0
+
+.skip 2
+.test page 15
+.INDEX <MENRST
+Name: MENRST		Mnemonic: MENu ReSeT
+.skip 1
+Calling sequence:
+.skip 1
+	CALL MENRST(PICT,ICODE,IWORK)
+.skip 1
+.left margin 12
+.indent -9
+PICT	Picture pointer containing menu
+
+.indent -9
+ICODE	0 Remove box around label on menu
+.break
+1 Leave box around label in menu.
+.indent -9
+IWORK	Work array of dimension 14 (which has been passed to MENIDX and
+MENGEN).
+
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+MENRST is called to reset the light pen after processing a light pen
+detect.  It should be called before again checking to see if a light
+pen detect has occurred; the purpose is to avoid possible multiple
+detects.
+The box around the menu entry may be removed if ICODE is 0; else
+it will remain on the screen.
+.left margin 0
+
+
+.subttl Point modify subroutines
+.test page 20
+.header level 2 Point modify subroutines
+.INDEX Point modify subroutines
+.paragraph 
+It is possible to dynamically change just a part of a picture.
+There are three parameters which may be changed: the position of some
+object, the intensity of the object, and whether the light pen can
+detect the object.
+
+.par
+To do this, the beam position is defined by the MOVAF subroutine
+which sets a flag variable so that this position may later
+be moved by the MOVAC subroutine.
+The part of the picture generated after calling MOVAF
+up to the call of the first absolute subroutine (MOVA, PNTA, DRWA,
+or MOVAF again) will follow the beam position if it is modified.
+
+.par
+The procedure to be followed would be to call MOVAF with the desired initial
+position for some object; to define the object using only relative
+subroutines; and then to call an absolute subroutine.
+MOVAC may be then called to change the position of the object.
+
+.par
+This technique allows a part of a picture to move dynamically, perhaps
+in response to the light pen, without redefining the whole picture.
+
+.par
+The intensity and light pen detect status may be changed by calling the
+subroutine MPMPNT before calling the MOVAC subroutine; this has
+the effect of modifying the pointer variable supplied by MOVAF.
+If the intensity and light pen enable status are dynamically changed;
+they will only be changed for the part of the picture up to the first
+absolute subroutine call.  This technique allow a part of a picture to
+be intensified in response to a light pen detect; it will allow
+selective erase (by setting intensity to zero) of part of a picture;
+or it can allow blinking.
+
+.par
+This procedure of changing a single beam position to change the
+position of an object is known as "point modify".
+The normal clipping and windowing do not hold;
+the user must insure that his object remains inside the screen or
+screen window.  Moving the object off the screen will not generate an
+error message;
+the hardware wraparound will cause the object to appear at the opposite
+edge of the screen.
+
+.par
+Caution: the level of error support with the point modify subroutines
+is much lower than with the rest of the display library package.
+It is very easy to  cause "mysterious" errors if the
+subroutines are used incorrectly; for example attempting to modify
+a picture after it has been changed (and possibly redefined) using
+PICRST will randomly modify storage.
+
+.skip 2
+.test page 30
+Name: MOVAF		Mnemonic: MOVe Absolute and Flag
+.skip 1
+Calling sequence:
+.INDEX <MOVAF
+.skip 1
+	CALL MOVAF(PICT,X,Y,KLOC)
+.skip 1
+.left margin 12
+.left -9
+PICT	A picture pointer
+
+.left -9
+X	X coordinate where beam is to be moved
+
+.left -9
+Y	Y coordinate where beam is to be moved
+
+.left -9
+KLOC	Scalar variable of any type.  Returned by MOVAF
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+MOVAF will generate a beam move that can be modified later by a call
+to MOVAC.  All graphics generated by relative subroutines
+up to the first occurrence of an absolute subroutine will "follow" the
+beam.  If the intensity or light-pen enable setting is changed by the
+call to MOVAC, the intensity and light pen enable setting will revert
+to their original value with the first absolute instruction.
+X and Y are determined relative to the current scaling defined in
+PICT; however they are not clipped like the normal
+MOVA.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <MOVAC
+Name: MOVAC		Mnemonic: MOVe Absolute  Change
+.skip 1
+Calling sequence:
+.skip 1
+	CALL MOVAC(PICT,X,Y,KLOC)
+.skip 1
+.left margin 12
+.left -9
+PICT	A picture pointer
+
+.left -9
+X	X coordinate for new beam position
+
+.left -9
+Y	Y coordinate for new beam position
+
+.left -9
+KLOC	A pointer variable exactly as returned from MOVAF
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+MOVAC will change a move instruction that has been previously generated
+by MOVAF.  The pointer variable must be as returned from MOVAF or as
+modified by MPMPNT.  The part of the picture generated
+by relative subroutine calls (MOVR, DRWR, or PNTR) up to the first absolute
+instruction, will follow the point.  The intensity and light pen enable 
+status may be changed by calling MPMPNT before calling MOVAC.
+
+.skip 1
+.indent -3
+Associated messages:
+.skip 1
+?Pointer not initialized properly
+.break
+The fourth argument, KLOC, has not been defined previously by calling
+MOVAF or it has been changed by the Fortran program.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <MPMPNT
+Name: MPMPNT	Mnemonic: Modify Point Modify PoiNTer
+.skip 1
+Calling sequence:
+.skip 1
+	CALL MPMPNT(INTENS,LP,KLOC)
+.skip 1
+.left margin 12
+.left -9
+INTENS	The new desired value for intensity (0-15)
+
+.left -9
+LP	Light pen enable status (1=enable, 0=disable)
+
+.left -9
+KLOC	Pointer value as returned from MOVAF
+.skip 1
+.left margin 3
+.indent -3
+Description:
+.par
+MPMPNT may be used to change the intensity and light pen enable
+status of a part of a picture.  MPMPNT should be called before MOVAC
+is called; it will only change the intensity and light pen status of the data
+generated up to the first absolute subroutine call.
+Only the low order bit of the light pen status argument is
+tested; the intensity is taken modulo 15.
+.skip 1
+.indent -3
+Associated messages:
+.skip 1
+?Pointer not initialized properly
+.break
+The third argument to MPMPNT is not in the proper format; either 
+it was not set up by a call to MOVAF previously or it has been 
+modified by the program.
+.left margin 0
+
+.subttl Picture Parameters
+.test page 30
+.header level 2 Picture Parameters
+
+.skip 1
+.INDEX Parameter setting
+.INDEX <SETINT
+Name: SETINT		Mnemonic: SET INTensity
+.SKIP 1
+Calling sequence:
+.skip 1
+	CALL SETINT(PLOT,INTENS)
+.SKIP 1
+.left margin 12
+.left -9
+PLOT	A valid picture pointer.
+
+.left -9
+INTENS	An integer number from 0 to 15.
+
+.skip 1
+.left margin 3
+.left -3
+Description:
+.par
+This routine sets the intensity for the display instructions 
+generated after to the call to this routine.  0 is the
+lowest value and corresponds to the beam being almost off,
+15 is the brightest value.
+
+.SKIP 1
+.INDENT -3
+Default values:
+.par
+If SETINT is not called, the default intensity is 5.
+
+.SKIP 1
+.INDENT -3
+Associated messages:
+.skip 1
+?Intensity out of range
+.break
+The second argument is not an integer number
+between 0 and 15.
+.left margin 0
+
+.skip 2
+.test page 25
+.INDEX <SETLP
+Name: SETLP		Mnemonic: SET Light Pen
+.SKIP 1
+Calling sequence:
+.skip 1
+	CALL SETLP(PICPNT,LPFLAG)
+.SKIP 1
+.left margin 12
+.left -9
+PICPNT	A valid picture-pointer
+
+.left -9
+LPFLAG	An integer number, either 0 or 1.
+.skip 1
+.left margin 3
+.left -3
+Description:
+.par
+This routine enables or disables lite-pen detection of
+the display instructions stored in this picture after this call.
+The lite pen is enabled if the argument is 1; it is
+disabled if the argument is 0.
+
+.SKIP 1
+.INDENT -3
+Default values:
+.par
+If SETLP is not called, the default value is 1.
+.SKIP 1
+.indent -3
+Associated messages:
+.skip 1
+?Argument must be 0 or 1
+.skip 1
+The second argument to SETLP must be 0 or 1.
+.left margin 0
+
+.skip 2
+.test page 30
+.INDEX <SETCLP
+Name: SETCLP		Mnemonic: SET CLiPping flag
+.SKIP 1
+Calling sequence:
+.skip 1
+	CALL SETCLP(PICT,KLIPFG)
+.SKIP 1
+.left margin 12
+.indent -9
+PICT	A valid picture pointer
+
+.indent -9
+KLIPFG	An integer between 0 and 2
+.indent -6
+0	Scissor all vectors so that nothing appears outside the
+bounds of the virtual window.
+
+.indent -6
+1	Print an error message if an attempt is made to plot beyond the
+bounds of the virtual window.  The routine call will be ignored.
+
+.indent -6
+2	Use the hardware wraparound feature (similiar to AELIB).  Vectors
+plotted off the screen will appear at the opposite edge.
+
+.skip 1
+.left margin 3
+.left -3
+Description:
+.par
+This subroutine sets the value of the clipping flag for
+a particular picture.
+.SKIP 1
+.INDENT -3
+Default values:
+.par
+If SETCLP is not called, the default value is 0 (corresponding
+to scissoring of all data).
+.SKIP 1
+.INDENT -3
+Associated messages:
+.skip 1
+?Flag must be between 0 and 2
+.skip 1
+The argument to SETCLP must be an integer number 
+between 0 and 2.
+.left margin 0
+
+.test page 30
+.skip 2
+.INDEX <RDPPRM
+Name: RDPPRM		Mnemonic: ReaD Picture PaRaMeters
+.skip 1
+Calling sequence:
+.skip 1
+	CALL RDPPRM(PICT,ARRAY,N)
+.skip 1
+.left margin 12
+.left -9
+PICT	A picture pointer
+
+.left -9
+ARRAY	An array where parameters are to be stored.
+
+.left -9
+N	The size of the array.
+.skip 1
+
+.left margin 3
+.indent -3
+Description:
+.par
+RDPPRM can be used to determine parameters about a current picture.
+An array will be written according to the table below.  N is the
+number of values to return; it may be less than the maximum if 
+determining all parameters is not necesary.
+Note that some of the values returned are INTEGER, others
+REAL.  It is the Fortran program's responsibility to resolve any
+possible problems.  This could be done, for example, by EQUIVALENCEing
+an INTEGER to a REAL array and passing one of them to the subroutine.
+Items marked with an asterisk (*) are settable by STPPRM.  Items not marked with an asterisk but supplied by STPPRM will be ignored.
+
+.paragraph
+If RDPPRM  is called with PICT = -1, the default picture parameters
+will be read.  This can be used in conjunction with STPPRM to change
+default parameters.
+
+.test page 40
+.tab stops 16,24
+.left margin 24
+.SKIP 1
+.indent -18
+^&Subscript	Type	Description\&
+.indent -18
+#1	Real	Imaginary beam position X coordinate
+.indent -18
+#2	Real	Imaginary beam position Y coordinate
+.indent -18
+#3	Integer	Actual beam X position (raster units)
+.indent -18
+#4	Integer	Actual beam Y position (raster units)
+.indent -18
+*5	Integer	Minimum x coordinate of screen window (raster units).
+.indent -18
+*6	Integer	Length of screen window in X direction in raster units.
+.indent -18
+*7	Integer	Minimum Y coordinate of screen window in raster units.
+.indent -18
+*8	Integer	Length of screen window in Y direction in raster units.
+.indent -18
+*9	Real	Maximum coordinate virtual window in X direction
+.indent -18
+*10	Real	Minimum coordinate virtual window in X direction.
+.indent -18
+*11	Real	Maximum coordinate virtual window in Y direction
+.indent -18
+*12	Real	Minimum coordinate virtual window in Y direction
+.indent -18
+#13	Integer	Number of display instructions left in this block
+before core allocation occurs.  One display instruction occupies
+a half word of storage.
+.indent -18
+#14	Integer	Total number of words of storage used by this picture for
+display instructions.  (same as returned by LPICT).
+.indent -18
+*15	Integer	Intensity of picture (0-15)
+.indent -18
+*16	Integer	Light pen detect enable (1 = enabled, 0 = disabled).
+.indent -18
+*17	Integer	Clipping flag (see SETCLP subroutine).
+
+
+.TAB STOPS 12,24,36,48
+.left margin 0
+.skip 2
+.test page 30
+.INDEX <STPPRM
+Name: STPPRM		Mnemonic: SeT Picture PaRaMeters
+.skip 1
+Calling sequence:
+.skip 1
+	CALL STPPRM(PICT,ARRAY,N)
+.skip 1
+.left margin 12
+.left -9
+PICT	A picture pointer
+
+.left -9
+ARRAY	An array containing picture parameters
+
+.left -9
+N	The size of the array
+.skip 1
+
+.left margin 3
+.indent -3
+Description:
+.par
+STPPRM can be used to set picture parameters.  The format of the array
+passed to STPPRM is identical to that of the array passed to
+RDPPRM (preceding) except that items not marked with
+an asterisk are ignored.  Use of RDPPRM and STPPRM allows the state of a
+picture to be saved, then restored in a convenient fashion.
+A typical  procedure would be to call RDPPRM with an array
+of size 17, to perform some opertion on the picture (i.e. change scaling,
+draw vectors), and finally to restore the picture parameters with a call to STPPRM.
+
+.PARAGRAPH
+STPPRM can also be used to change the default parameters of all pictures.
+To do this STPPRM should be called with the picture parameter equal to -1.
+All pictures that are defined (i.e. used in a call
+to a DISLIB subroutine) after the
+call to STPPRM will have the default parameters specified by the call to STPPRM.
+Pictures that have already been defined will not be changed.
+Typically this use of STPPRM would immediately follow the call to
+INITT.
+.left margin 0
+
+.test page 15
+.subttl Utility functions
+.header level 2 Utility functions
+.skip 2
+Name: BEAMX		Mnemonic: BEAM X position
+.INDEX <BEAMX
+.skip 1
+Calling sequence:
+.SKIP 1
+	X=BEAMX(PICT)
+.SKIP 1
+.left margin 12
+.left -9
+PICT	A valid picture pointer
+.skip 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+This function returns the X-coordinate of the current scaled
+beam position for the given picture.
+
+.SKIP 1
+.INDENT -3
+Restrictions:
+.par
+This function will return an undefined value if called  immediately after a
+call to a subroutine that changes scaling values (SETSCL, VRWNDO,
+SCWNDO) and before new data has been plotted for that picture.
+.left margin 0
+
+.skip 2
+.test page 15
+Name: BEAMY		Mnemonic: BEAM Y position
+.INDEX <BEAMY
+.skip 1
+Calling sequence:
+.SKIP 1
+	Y=BEAMY(PICT)
+.SKIP 1
+.left margin 12
+.left -9
+PICT	A valid picture pointer
+.skip 1
+.left margin 3
+.INDENT -3
+Description:
+.break
+.par
+This function returns the Y-coordinate of the current scaled
+beam position for the given picture.
+
+.SKIP 1
+.INDENT -3
+Restrictions:
+.par
+This function will return an undefined value if called immediately after a call
+to a subroutine that changes scaling values (SETSCL,
+VRWNDO, SCWNDO) but before new data has been plotted for that picture.
+.left margin 0
+
+.skip 2
+.test page 15
+Name: BEAMXY		Mnemonic: BEAM X and Y coordinates
+.SKIP 1
+.INDEX <BEAMXY
+Calling sequence:
+.skip 1
+	CALL BEAMXY(PICT,X,Y)
+.SKIP 1
+.left margin 12
+.left -9
+PICT	A valid picture pointer
+
+.left -9
+X	The X-coordinate of the current beam position
+
+.left -9
+Y	The Y-coordinate of the current beam position
+.skip 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+This subroutine returns the coordinates of the current scaled beam
+position for the given picture.
+.SKIP 1
+.INDENT -3
+Restrictions:
+.par
+This subroutine will return undefined values if called 
+immediately after
+a call to a subroutine which changes scaling values (SETSCL,
+SCWNDO, VRWNDO) but before additional data is
+plotted for the picture.
+.left margin 0
+
+.skip 2
+.test page 15
+Name: PINITF	Mnemonic: Picture INITialization Flag
+.SKIP 1
+.INDEX <PINITF
+Calling sequence:
+.skip 1
+	LOGICAL LVAR,PINITF
+.BREAK
+	LVAR=PINITF(PICT)
+.SKIP 1
+.left margin 12
+.left -9
+PICT	A variable of type logical,real, or integer.
+
+.skip 1
+.left margin 3
+.left -3
+Description:
+.par
+This function returns .TRUE. if the argument is a valid
+picture pointer (used previously in a call to a DISLIB
+subroutine) and .FALSE. otherwise.  Note that if PICT
+is zero, .FALSE. will be returned.
+.left margin 0
+
+.skip 2
+.test page 15
+.INDEX <PBDNF
+Name: PBNDF		Mnemonic: Picture BouND Flag
+.SKIP 1
+Calling sequence:
+.skip 1
+	LOGICAL LVAR,PBNDF
+.BREAK
+	LVAR=PBNDF(PICT)
+.SKIP 1
+.left margin 12
+.left -9
+PICT	A valid picture pointer.
+
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+This function returns .TRUE. if the beam position is 
+currently outside the range of the scope and the clipping flag
+has value zero (vectors outside of scope are clipped).  The function
+returns .FALSE. if the beam is inside the range of the scope
+or the clipping flag does not have the value zero.  In other words,
+if PBDNF has the value .FALSE. the end point of the last vector
+(or the last point or move) was not plotted.
+.left margin 0
+
+.skip 2
+.test page 15
+.INDEX <DISAVF
+Name: DISAVF		Mnemonic: DISplay AVailable Flag
+.SKIP 1
+Calling sequence:
+.SKIP 1
+	CALL DISAVF(LFLAG)
+.SKIP 1
+.left margin 12
+.left -9
+LFLAG	A logical  variable, .TRUE. or .FALSE.
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+This subroutine will determine if the display is available.
+If the display is unavailable, LVAR is
+returned .FALSE., if the display is available and has been
+successfully initialized, LVAR is returned .TRUE.
+.left margin 0
+
+.skip 2
+.test page 15
+Name: LPICT		Mnemonic: Length of PICTure
+.INDEX <LPICT
+.SKIP 1
+Calling sequence:
+.skip 1
+	ILEN=LPICT(PICPNT)
+.skip 1
+.left margin 12
+.left -9
+PICPNT	A valid picture pointer
+.skip 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+LPICT returns the length of the display buffer for the picture
+passed to it.  This value can be used in estimating the
+number to be passed as the third argument to PICTUR;
+this is in order to efficiently allocate storage for production
+programs.
+.left margin 0
+
+.skip 2
+.test page 15
+.INDEX <DISPRT
+Name: DISPRT		Mnemonic: DISplay PRinT
+.skip 1
+Calling sequence:
+.skip 1
+	CALL DISPRT
+.SKIP 1
+.left margin 3
+.INDENT -3
+Description:
+.par
+DISPRT will print a readable dump of the display instructions
+currently being displayed.  It is intended primarily for debugging
+DISLIB.
+.left margin 0
+
+.header level 1 Error Diagnostics
+.INDEX Error diagnostics
+.par
+Error messages appear in one of two forms, depending on whether
+the "production" or the "debug" version of DISLIB is used.
+Using the production version will decrease the program core
+requirement and improve speed but will result in a much abbreviated
+error handling.  The debug error message is of the form:
+.skip 1
+	?DSLcode message
+.break
+	Routine=name(arg list)
+.break
+	more information
+.skip 1
+where "name" is the name of the subroutine that detected the error
+and arg list is the actual parameters passed to it.
+"code" is a three character mnemonic for the error (see table
+below).
+The production error message is of the form
+.skip 1
+	?DISLIB ERROR code
+.skip 1
+where "code" is a three character mnemonic for the error.
+The codes are taken from the table below.
+
+.tab stops 10
+.subttl Error codes
+.header level 2 Error codes
+.INDEX Error codes
+.left margin 4
+.tab stop 4
+.par
+The following is a list of the error codes produced by 
+the "production" version of DISLIB, along with their explanations.
+The names in parentheses are the subroutines which can generate the
+diagnostic message.
+.skip 2
+.test page 4
+.indent -4
+A01	Argument must be 0 or 1
+.break
+In a call to the SETLP subroutine, the lightpen flag must be zero or
+one. (SETLP)
+.skip 2
+.test page 4
+.indent -4
+BPU	Beam position not yet defined
+.break
+The beam position has not been defined previously by a call to
+PNTA, MOVA or MOVAF.  The subroutine call is deleted.
+(MOVR, PNTR, DRWA, or DRWR)
+.skip 2
+.test page 4
+.indent -4
+CLE	Core length error
+.break
+This message is fatal and is not expected to occur.  Please bring the
+teletype printout and program listing to the system staff.
+.skip 2
+.test page 4
+.indent -4
+CMS	Cannot call MOVAF with a subpicture
+.break
+This message should not occur with this version of DISLIB (MOVAF).
+.skip 2
+.test page 4
+.indent -4
+DMM	Difference in maximum and minimum is too small
+.break
+The minimum and maximum values defined for the virtual window are
+invalid.  Either a maximum value is less than the minimum specified,
+or the maximum is not greater than 1.0E-35 plus the minimum.
+.skip 2
+.test page 4
+.indent -4
+DNA	Device DIS is not available
+.break
+The display is not available to this job. (DYNADD,DISPLAY)
+.skip 2
+.test page 4
+.indent -4
+DVR	Distortion value out of range
+.break
+The distortion value specified is not in the range 0.1
+to 10.0.  The subroutine call is deleted. (SETDST)
+.skip 2
+.test page 4
+.indent -4
+F02	Flag must be between 0 and 2
+.break
+The clipping flag must be between 0 and 2.  (SETCLP)
+.skip 2
+.test page 4
+.indent -4
+ILM	Invalid last mode
+.break
+The STINS. subroutine has detected an invalid mode for the last
+display instruction stored.  This message is fatal and is not
+expected to occur.  Please bring the teletype printout and program
+listing to a member of the system staff.
+.skip 2
+.test page 4
+.indent -4
+INC	Invalid number of characters
+.break
+A maximum of 100 characters may be specified in one call (CHRPLT).
+.skip 2
+.test page 4
+.indent -4
+IOR	Intensity out of range
+.break
+The intensity specified must be in the range 0 to 15. (SETINT)
+.skip 2
+.test page 4
+.indent -4
+NFC	No free IO channels
+.break
+There are no free I/O channels on which to initialize the display.
+A maximum of fifteen I/O devices can be open at one time.  The programmer
+should close one of his devices before attempting to use the
+display. (DYNADD,DISPLAY)
+.skip 2
+.test page 4
+.indent -4
+NSI	Invalid number of significant digits
+.break
+The number of sigificant digits specified is invalid.  It must
+be in the range 1 to 9.  (NUMPLT,NUMBER)
+.skip 2
+.test page 4
+.indent -4
+OSW	Outside screen window
+.break
+CHRPLT was called with the current beam position outside the screen
+window.  The programmer should insure that the beam is within the
+screen window before calling CHRPLT.  This message can also be
+generated by calling NUMPLT, since NUMPLT calls CHRPLT. (CHRPLT)
+.skip 2
+.test page 4
+.indent -4
+PBB
+.indent -4
+PBS	Attempt to plot beyond bounds of scope
+.break
+The clipping flag has value 1, and an attempt was made to plot outside
+the current virtual window.  (This message is
+for the programmers reference only.) (MOVA, MOVR, DRWA, DRWR, PNTA, PNTR)
+.skip 2
+.test page 4
+.indent -4
+PND	Picture not defined
+.break
+An attempt has been made to call a DISLIB picture routine with an
+argument that is not a valid picture pointer, zero, or a character
+string.  This message can be caused by any routine which requires a
+picture pointer as its first argument.  The programmer has probably
+forgotten to initialize the picture pointer.
+.skip 2
+.test page 4
+.indent -4
+PNI	Pointer not initialized properly
+.break
+The point modify pointer has not been properly defined by a call
+to MOVAF prior to execution of this subroutine (MOVAC,MPMPNT)
+.skip 2
+.test page 4
+.indent -4
+PNV	Picture not valid
+.break
+The first argument to PICTUR is not a valid picture pointer or zero.
+The probable cause is that the picture pointer has not been set
+to zero (PICTUR).
+.skip 2
+.test page 4
+.indent -4
+PRD	Picture reference deleted
+.break
+A reference to a picture which has not been defined has
+been deleted. (DISPLAY)
+.skip 2
+.test page 4
+.indent -4
+WLG	Window length greater than zero
+.break
+The extent of the virtual window must be greater than zero in both
+X and Y directions (VRWNDO).
+.skip 2
+.test page 4
+.indent -4
+WPI	Window parameters invalid
+.break
+The window parameters defining the screen window are invalid.  The
+screen window must reside completely within the physical screen,
+i.e. between 0 and 1023 in both X and Y.  (SWINDO)
+.left margin 0
+.page
+.do index

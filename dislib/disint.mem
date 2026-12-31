@@ -1,0 +1,594 @@
+%RUNOFF-W-JEC, Unexpected text at end of command: ".hyphen sys:Hyphen.dic"
+	on output page 1; on input line 2 of page 1 of file "OLDA:[WRITEUP.DEC10.GRAPHICS]DISINT.RNO;14"
+
+
+
+                   The Pennsylvania State University
+                    Engineering Computer Laboratory
+
+                              DECsystem-10
+
+                                 DISLIB
+                  Display Library Package Introduction
+
+                             February 1983
+
+DISLIB is a system of Fortran callable subroutines which can be used to
+draw graphs, diagrams, and other forms of pictorial output on the DEC
+340 graphics scope.  The output is produced in real time, e.g.  while
+the program executes.  To use the system a program is written in Fortran
+and run on the DEC 10 computer.  This program calls the DISLIB
+subroutines which generate the necessary instructions to display
+information on the graphics scope.  The program has the capability of
+dynamically changing what is displayed in response to a real time event
+or terminal control.
+
+This manual will introduce the more important and common subroutines in
+the DISLIB system, along with some of the concepts to be kept in mind
+when using the system.  For many applications this manual should be
+sufficient; for complete information on all the subroutines and
+functions available see the DISLIB reference manual.
+
+In order to access the DISLIB subroutines, the following command string
+is required
+
+          _          .LOAD YOURS,REL:DISLIB/SEARCH
+
+where "YOURS" is the file (or files) containing the programs calling the
+DISLIB package.  All the sample programs in this writeup are in area
+FOR:  on disk; they may be executed from there as a demonstration.
+
+There are a few simple concepts which should be understood in order to
+use the DISLIB system.  The first is the concept of a picture.  A
+picture is a set of points and lines that describe some pictorial
+output; a picture is the smallest unit of display which can be
+individually manipulated.  A picture can be created; it can be modified
+(e.g.  have more information added to it); it can be displayed; and it
+can be deleted.  Any number of pictures can be defined and displayed
+simultaneously.
+
+The second idea is the concept of scaling; a picture can be scaled so
+that it can appear on any part of the graphics scope and be any size
+desired.  The scaling of pictures can be independently specified; what
+represents one unit for one picture can be different from what
+represents one unit for another picture.  The scaling parameters can be
+changed at any time during the definition of a picture.
+
+A picture can be defined in terms of three basic operations; these are
+point plot, move, and (vector) draw.  For example to plot the
+exclamation point in Figure 1, the commands might be to plot a point at
+(0,0), move the beam to (0,1), and draw to (0,3).  This points out a few
+Introduction to DISLIB                                          Page 2
+General information
+
+
+rules to be used in defining a picture:
+
+     1.  The initial beam position is undefined, it must always be moved
+         to the initial desired position.  This can be done, as above,
+         by a point plot.
+
+     2.  All pictures are described in the normal X,Y Cartesian system.
+
+     3.  The beam will remain where it was until told to move again.
+
+If we wanted to code this more concisely, the above could be represented
+in the following way:
+
+          P (0.0,0.0)
+          M (0.0,1.0)
+          D (0.0,3.0)
+
+where P means plot a point, M means move the beam, and D means draw a
+vector.  Using these three operations any pictorial output can be
+defined.
+
+One subroutine must be called from the Fortran program before any other
+subroutines are called.  If this subroutine is not called, the program
+can fail in a number of ways.  The actual call is
+
+          CALL INITT
+
+This statement performs a general initialization of the DISLIB system;
+it does not however access the display.  This call can be regarded
+almost as a specification statement (like INTEGER or DIMENSION).  The
+subroutine should be called once at the beginning of the program, it
+need not be called after that.
+
+The "handle" on a picture is a Fortran variable.  This variable, when
+passed to a DISLIB subroutine, specifies which picture is being
+referenced.  This variable may be logical, integer or real (it may not
+be complex or double precision); it may also be an array element.  The
+variable must of course follow the rules for Fortran variables (six or
+less alphanumeric characters, the first of which is alphabetic).  The
+variable must be set to zero after calling the INITT subroutine; after
+that it should not be modified by the Fortran program.  This variable is
+known as a "picture-pointer".
+
+The actual subroutines to plot information on the screen can now be
+introduced.  They are
+
+          CALL PNTA(PICT,X,Y)
+          CALL MOVA(PICT,X,Y)
+          CALL DRWA(PICT,X,Y)
+
+In all cases PICT is a picture pointer variable as described above.
+PNTA plots a point at (X,Y), MOVA moves the beam to (X,Y), and DRWA
+draws a vector from the current beam position to (X,Y).  The beam
+position must be specified before calling DRWA.  (The "A" extension is
+Introduction to DISLIB                                          Page 3
+General information
+
+
+used to signify the absolute coordinate scheme used; this is to be
+distinguished from the relative coordinates to be described later.) The
+necessary subroutine calls to plot the exclamation point in Figure 1 is
+thus:
+
+          CALL INITT
+          PLOT=0
+          CALL PNTA(PLOT,0.0,0.0)
+          CALL MOVA(PLOT,0.0,1.0)
+          CALL DRWA(PLOT,0.0,3.0)
+
+Up to this point the actual size of the exclamation point as it appears
+on the screen has not been defined; this is done by the scaling of the
+picture.  The scaling for a picture must be done before the picture is
+defined.  A picture can be imagined as appearing on a plane which
+extends to infinity in the X and Y directions.* What will actually
+appear on the display scope is specified by a window cut out of that
+imaginary plane.  Anything that is inside the window will appear on the
+display screen; anything outside of it will not appear.  If a line is
+drawn such that one end is inside the window and the other is outside
+the window, only that part of the line that appears within the window
+will be seen.  This window (called the virtual window, as distinguished
+from a screen window to be discussed later) is set by the following
+subroutine call.
+
+          CALL VRWNDO(PICT,X,XL,Y,YL)
+
+  PICT    A picture pointer as described above
+  X       The minimum X-coordinate of the window
+  XL      The extent (length) of the window in the X direction
+  Y       The minimum Y-coordinate of the window
+  YL      The extent of the window in the Y-direction.
+
+For example, consider the exclamation point of Figure 1.  If the minimum
+X value is -10.0, the extent of the screen in the X direction is 20.0
+(meaning that the maximum X value is 10.0), the minimum Y value is
+-10.0, and the extent in the Y direction is 20.0, then the exclamation
+point will be plotted in the middle of the screen (Figure 2).  Using the
+values
+
+          X=0.0
+          XL=20.0
+          Y=0.0
+          YL=20.0
+
+would cause the exclamation point to be plotted in the lower left hand
+corner of the screen (Figure 3).  Using the values
+
+
+
+
+*Since the computer cannot store infinity, the actual range  is  limited
+to  the  range of a single precision floating point number, about 10**38
+on the DEC 10.
+Introduction to DISLIB                                          Page 4
+General information
+
+
+          X=30.0
+          XL=20.0
+          Y=-30.0
+          YL=20.0
+
+would cause the exclamtion point not to be displayed at all, since it is
+off the screen completely.  The program would still run successfully.
+
+So far the only thing that can be done is define a picture.  The picture
+will not be displayed until a specific request is made to display it;
+this can be done through the DISPLAY subroutine.  The format for a call
+to DISPLAY is
+
+          CALL DISPLAY(PICT1,PICT2,...)
+
+where PICT1, PICT2, ...  are picture pointers.  Any number of arguments
+may be specified in a call to DISPLAY.  All pictures used as arguments
+will be displayed; whatever was being displayed (if anything) will no
+longer be displayed.
+
+The actual program, then, to display an exclamation point on the display
+scope is the following.  "EXCLAM" is the name of the picture that
+describes the exclamation point.  This program is in area [5,4] on disk
+for easy reference.
+
+
+  C
+  C       PROGRAM DISP01.F4  EXAMPLE 1
+  C
+  C
+  C
+  C       PERFORM REQUIRED INITIALIZATION
+  C
+  C
+          CALL INITT
+          EXCLAM=0
+  C
+  C       SET SCALING PARAM'S SO EXCLAMATION POINT APPEARS
+  C       IN MIDDLE OF SCREEN
+  C
+          CALL VRWNDO(EXCLAM,-10.,20.,-10.,20.)
+  C
+  C       NOW DRAW THE EXCLAMATION POINT ITSELF
+  C
+          CALL PNTA(EXCLAM,0.0,0.0)
+          CALL MOVA(EXCLAM,0.0,1.0)
+          CALL DRWA(EXCLAM,0.0,3.0)
+          CALL DISPLAY(EXCLAM)
+          PAUSE
+          END
+
+
+The PAUSE statement appears so that the picture will remain on the
+screen; otherwise the program would execute so fast that there will only
+Introduction to DISLIB                                          Page 5
+General information
+
+
+be a brief flash on the scope screen before the program terminates.
+
+Using the basic operations of absolute point, move, and draw any form of
+pictorial output may be produced.  However, to provide a little more
+flexibility a second type of plotting subroutines is provided.  In this
+set the coordinate specified is relative to the current position of the
+beam.  For example, consider the box of ten units square in Figure 4.
+Assuming the beam position is at the lower left hand corner, the box
+might be described in the following way:  draw up 10 units, draw to the
+right 10 units, draw down 10 units, and draw to the left 10 units.
+Using an X Y coordinate system this could be specified as
+
+          DR (0.0,10.0)
+          DR (10.0,0.0)
+          DR (0.0,-10.0)
+          DR (-10.0,0.0)
+
+where "DR" means draw relative to the current beam position.  The beam
+position would have been specified before calling the box by a call to
+MOVA or PNTA.  For a different picture, of course, moves and points
+could also be used.  To signify that this is a relative rather than an
+absolute coordinate system, the letter "R" is used in the subroutine
+names.  Thus the subroutine calls are
+
+          CALL PNTR(PICT,XR,YR)
+          CALL MOVR(PICT,XR,YR)
+          CALL DRWR(PICT,XR,YR)
+
+where PICT is a picture pointer.  The following is an example of a
+complete program to draw boxes on the display scope screen.
+
+
+  C
+  C       PROGRAM DISP02        EXAMPLE 2
+  C
+  C
+  C       PROGRAM TO PLOT BOXES ON SCREEN AT COORDINATES
+  C       TYPED IN TO TTY
+  C
+  C
+  C       PERFORM INITIALIZATION
+  C
+          CALL INITT
+          BOXES=0
+  C
+  C       DISPLAY THE PICTURE "BOXES".  BOXES NEED NOT
+  C       CONTAIN ANY DATA TO BE DISPLAYED
+  C
+          CALL DISPLAY(BOXES)
+          TYPE 100
+  100     FORMAT(' ENTER X,Y COORDINATES (0,0) TO EXIT: ')
+  C
+  C       ACCEPT THE (X,Y) COORDINATES OF THE BOX
+  C
+Introduction to DISLIB                                          Page 6
+General information
+
+
+  10      TYPE 101
+  101     FORMAT(' >>',$)
+          ACCEPT 102,X,Y
+  102     FORMAT(2F)
+          IF(X.EQ.0.0.AND.Y.EQ.0.0) GO TO 20
+  C
+  C       MOVE THE BEAM TO THE DESIRED POSITION
+  C
+          CALL MOVA(BOXES,X,Y)
+          CALL BOXPLT(BOXES)
+          GO TO 10
+  20      STOP
+          END
+
+
+  C
+  C       SUBROUTINE TO PLOT A BOX
+  C       THE BEAM SHOULD BE MOVED TO THE LOWER LEFT HAND
+  C       CORNER OF THE DESIRED BOX POSITION BEFORE CALLING
+  C       THIS SUBROUTINE.
+  C
+  C       THE BEAM IS LEFT IN THE SAME POSITION IT STARTED AT
+  C
+          SUBROUTINE BOXPLT(BOXES)
+  C
+  C
+  C       DRAW THE ACTUAL BOX (10.0 UNITS ON A SIDE)
+  C
+  C
+          CALL DRWR(BOXES,0.0,10.0)
+          CALL DRWR(BOXES,10.0,0.0)
+          CALL DRWR(BOXES,0.0,-10.0)
+          CALL DRWR(BOXES,-10.0,0.0)
+          RETURN
+          END
+
+
+This sample program shows the following things
+
+     1.  A picture may be displayed even if there is nothing in it.
+         (Nothing will appear on the scope screen.)
+
+     2.  A picture may have information added to it while it is being
+         displayed.
+
+     3.  The picture pointer, "BOXES" in this example, can be passed as
+         an argument to a subroutine.
+
+     4.  The scaling of the picture was not defined by a call to VRWNDO.
+         If VRWNDO is not called, the scaling defaults to the following
+         values:
+
+                   X=Y=0.0
+                   XL=YL=1023.0
+Introduction to DISLIB                                          Page 7
+General information
+
+
+In this example, if the X and Y coordinates input from the terminal are
+outside the range 0.0 to 1023.0 part or all of the box will not appear
+on the screen.
+
+Labels for graphs or charts, text information, or menu type directions
+can be displayed using the SYMBOL and NUMBER subroutines.  Character
+information is added to a picture just like vectors or points are added
+to a picture.  SYMBOL will plot aphabetic strings; NUMBER will plot a
+floating point number.  Either will plot the character at any desired
+size or orientation.
+
+The calling sequence to plot an alphanumeric string using SYMBOL is:
+
+          CALL SYMBOL(PICT,STRING,NCHAR,X,Y,SIZE,THETA)
+
+  PICT    The picture pointer to be used
+  STRING  The alphanumeric character string to be plotted.  Any
+          printable character may be used except lower case.
+  NCHAR   Number of characters in the character string.
+  X       X coordinate where string is plotted
+  Y       Y coordinate where string is plotted
+  SIZE    The size of the characters to be plotted.
+  THETA   The rotation, in radians, to be applied to the string as a
+          whole.  The string is rotated about the point specified in the
+          fourth and fifth coordinates.
+
+The size of the character string is relative to the scaling previously
+defined.  As an example, to plot the string 'ABC' at location (50.,50.)
+in characters 20 units high
+
+          CALL SYMBOL(PICT,'ABC',3,50.0,50.0,20.0,0.0)
+
+Note that the character string may be enclosed in quotes and placed in
+the actual calling statement.  Alternatively, the following sequence
+could have been used:
+
+          DATA STR/'ABC'/
+             .
+             .
+          CALL SYMBOL(PICT,STR,3,50.0,50.0,20.0,0.0)
+
+
+The NUMBER subroutine is very similiar to SYMBOL except that the
+argument is a floating point number instead of a character string.
+
+Introduction to DISLIB                                          Page 8
+General information
+
+
+          CALL NUMBER(PICT,VALUE,NDIG,X,Y,SIZE,THETA)
+
+  PICT    The picture as before
+  VALUE   The floating point number to be plotted.
+  NDIGIT  The minimum number of significant digits to be plotted for the
+          number.  If necessary, the NUMBER subroutine will use Fortran
+          scientific notation (xxxxEyy where yy is the exponent of 10)
+          to plot the number.
+  X       The X coordinate where the number is to be plotted.
+  Y       The Y coordinate where the number is to be plotted.
+  SIZE    The size of the characters to be used.
+  THETA   The rotation, in radians, to be used.
+
+For example, if X has the value -1.3, the call
+
+          CALL NUMBER(PICT,X,2,25.0,25.0,10.0,0.0)
+
+will cause the string '-1.3' to be added to picture PICT in characters
+10.0 units high starting at location (25.0,25.0).  For both SYMBOL and
+NUMBER, if the number of characters is negative, the character string
+will be plotted such that the end of the string, rather than the start
+of the string, will be at (X,Y).  For example
+
+          CALL NUMBER(PICT,X,-2,25.0,25.0,10.0,0.0)
+
+would cause '-1.3' to be plotted with the '3' ending at the point
+(25.0,25.0).
+
+It is possible to define your own character set using any variety of
+special symbols.  If you are interested in doing this, please see a
+staff member.
+
+Sometimes it is useful to kill a picture, e.g.  remove all data
+associate with that picture.  This can be done through a call to PICRST.
+For example,
+
+          CALL PICRST(BOX)
+
+would delete the picture BOX.  The variable BOX is set to zero on return
+from the PICRST subroutine.
+
+Dynamic display (e.g.  a display that changes in real time as a program
+executes) is possible through the two subroutines DYNADD and DYNREM.
+DYNADD dynamically adds a picture to the scope screen, DYNREM removes a
+picture.  DYNADD and DYNREM do not affect other pictures that might be
+being displayed.  For example, to add the picture FRED to the screen,
+the call would be coded
+
+          CALL DYNADD(FRED)
+
+If there are no other pictures being displayed, this particular call
+would be equivalent to a call to DISPLAY.  Similiarly, to remove FRED
+from the screen without affecting other pictures, the call could be
+Introduction to DISLIB                                          Page 9
+General information
+
+
+          CALL DYNREM(FRED)
+
+If FRED is not being displayed at the present time, this call would have
+no effect.
+
+The following program shows a use of the dynamic display capability.
+Using SYMBOL it will plot a character string (that was typed in on the
+terminal) on the screen and then rotate the string around the center of
+the screen.  In this case, the center of the screen is defined to be
+(0.0,0.0).
+
+
+  C
+  C       PROGRAM DISP03.F4     EXAMPLE 3
+  C
+  C       PROGRAM TO ROTATE A CHARACTER STRING ON SCOPE
+  C       THAT WAS INPUT FROM TTY
+  C
+  C
+  C       IN THIS PROGRAM THERE ARE TWO PICTURES, PICT(1)
+  C       AND PICT(2).  WHILE ONE OF THESE IS BEING DISPLAYED
+  C       THE OTHER IS DEFINED USING THE PLOTTING SUBROUTINES.
+  C
+  C
+  C
+  C       PERFORM INITIALIZATION
+  C
+          DIMENSION PICT(2),STRING(5)
+          CALL INITT
+          PICT(1)=0
+          PICT(2)=0
+  C
+  C       GET THE STRING FROM THE TTY
+  C
+          TYPE 100
+  100     FORMAT(' ENTER STRING (25 CHARS MAX):',$)
+          ACCEPT 101,STRING
+  101     FORMAT(5A5)
+  C
+  C       MAIN LOOP IN PROGRAM
+  C
+  C       KPNT IS THE PICTURE NUMBER THAT IS CURRENTLY
+  C       BEING DISPLAYED; IT CAN HAVE VALUE 1 OR 2.
+  C
+  C       KPNT2 IS THE PICTURE NUMBER CURRENTLY BEING DEFINED;
+  C       IT CAN HAVE VALUE 2 OR 1 DEPENDING ON KPNT HAVING
+  C       VALUE 1 OR 2.
+  C
+  C       THETA IS THE ROTATION TO BE APPLIED TO THE CHARACTER
+  C       STRING AS A WHOLE.  IT IS INCREMENTED EVERY TIME THE
+  C       PROGRAM LOOPS.  WHEN THETA REACHES 100., THE PROGRAM
+  C       STOPS
+  C
+  C
+Introduction to DISLIB                                         Page 10
+General information
+
+
+  C       SET INITIAL VALUES FOR KPNT AND THETA
+  C
+          KPNT=1
+          THETA=0.0
+  20      KPNT2=3-KPNT
+  C
+  C       PLOT PICTURE PICT(KPNT), AND STOP PLOTTING
+  C       PICTURE PICT(KPNT2)
+  C
+          CALL DYNADD(PICT(KPNT))
+          CALL DYNREM(PICT(KPNT2))
+  C
+  C       DEFINE PICTURE PICT(KPNT2) WITH THE CHARACTER STRING
+  C       UNDER A ROTATION OF THETA.
+  C
+          CALL PICRST(PICT(KPNT2))
+          CALL VRWNDO(PICT(KPNT2),-100.0,200.,-100.0,200.)
+          CALL SYMBOL(PICT(KPNT2),STRING,25,0.0,0.0,5.0,THETA)
+  C
+  C       NOW PICT(KPNT2) IS DEFINED AS A VALID PICTURE
+  C       FLIP KPNT (IF IT WAS 2 MAKE IT 1, IF IT WAS 1 MAKE IT 2)
+  C
+  C       INCREMENT THETA (THE ROTATION) AND LOOP AGAIN
+  C
+          KPNT=3-KPNT
+          THETA=THETA+.05
+          IF(THETA.LT.100.0) GO TO 20
+          STOP
+          END
+
+
+This example shows the following things.
+
+     1.  DYNADD and DYNREM, like DISPLAY, can be called with null
+         pictures, e.g.  pictures that have nothing defined in them.
+         (The first time the program gets past statement 20, neitHer
+         picture has anything defined in it).
+
+     2.  PICRST has to be called to eliminate what was already defined
+         in a picture.  Try taking out the call to PICRST and see what
+         happens.
+
+
+Up to this point it has been assumed that a picture occupies the entire
+physical screen.  This is indeed a typical and useful case; however it
+is possible to have a picture occupy only part of the physical screen.
+This is done by setting the screen window through a call to the SCWNDO
+subroutine.  The screen window is specified in hardware raster units;
+raster units extend from 0 to 1023 in both X and Y directions.  The
+point (0,0) is the lower left hand corner of the screen.  The entire
+picture will be mapped to fit the screen window.  The call is
+
+Introduction to DISLIB                                         Page 11
+General information
+
+
+          CALL SCWNDO(PICT,IX,IXL,IY,IYL)
+
+  PICT    The picture pointer
+  IX      The minimum raster coordinate along the X axis.
+  IXL     The extent of the screen window along the X axis
+  IY      The minimum raster coordinate along the Y axis.
+  IYL     The extent of the screen window along the Y axis.
+
+If SCWNDO is not called, the picture occupies the entire screen, e.g.
+IX=IY=0 and IXL=IYL=1023.  Like VRWNDO, SCWNDO should be called before
+any data is added to a picture.  Suppose we want the rotating character
+string of the third example program to only appear in the upper left
+corner of the screen.  This could be done by inserting the following
+call before the call to VRWNDO:
+
+          CALL SCWNDO(PICT(KPNT2),0,512,511,512)
+
+This specifies an extent of 512 raster units in both X and Y directions,
+the lower left hand corner of which is (0,511).  The only restriction on
+the window is that it must fall within the physical screen.

@@ -1,0 +1,176 @@
+
+
+
+     LOGIC is a program intended for drawing circuit diagrams made  up
+of wires, integrated circuits (IC's), discrete components, and labels.
+Diagrams can be easily modified at a later time if need be.   Drawings
+are  prepared  on  the  340  CRT display, hardcopy can be made on just
+about any plotter in the ECL printer room.  LOGIC is also available on
+the  VAX.   It is similar, but does not include all of the features of
+the DEC-10 version.
+
+     LOGIC is a system program run with the "R  LOGIC"  command.   The
+340 scope initially displays a gridded area over the bottom 3/4 of the
+screen and a menu at the top.  The circuit is drawn on the grid.   The
+MENU  contains  commands to the LOGIC program and looks something like
+this:
+
+        RENAM   LABEL           BACK
+
+        MOVE    BUS             SAVE
+                        NEXT
+        KILL    IC              GET
+
+        ADD     WIRE            WINDO
+
+
+     LOGIC makes extensive use  of  the  340's  light  pen  to  select
+commands  and  position  objects  (wires,  IC's, and labels).  The pen
+works by detecting light on the screen, thus, it must be  aimed  at  a
+line  already  present  to  have any effect.  The pen is normally held
+against the screen, as this gives best accuracy,  but  sensitivity  is
+pretty good (controlled by knob to lower left of screen) and light pen
+detects can be had from several inches away.
+
+     To select a command (one of the words in the menu), aim the light
+pen  at  the  word and push the button on the pen.  Release the button
+before moving the pen.  This  writeup  refers  to  this  operation  is
+"touching" with light pen.
+
+     Objects may be positioned on the grid using the light pen  (after
+the  proper  command  has  been given to create or select the object).
+The object will move to the light pen whenever the pen is aimed at the
+grid and the button pushed.  Positioning is accomplished by aiming the
+pen at the grid in the approximate position  where  object  is  to  be
+placed,  pushing the button, then moving the pen till the object is in
+the desired postion.  Button is then let up.
+
+     Commands are organized somewhat by column.  Commands in the  last
+column  cause  immediate  action  (but  not  till  light pen button is
+released).  The NEXT command performs different  functions,  depending
+on  status of the first two columns.  The first two columns consist of
+a verb and an object.  One verb and one object is selected at any time
+- the two selected words will be boxed in.  No action takes place when
+a word is touched other than drawing a  box  around  it.   The  action
+takes  place when a light pen detect occurs on the grid.  What happens
+then depends on which verb and object are boxed in.
+                                                                Page 2
+
+
+     The next section  of  this  writeup  describes  each  command  as
+selected by menu.
+
+
+                                 ADD WIRE
+
+One end of the wire is fixed on the grid while the other  follows  the
+     light pen.
+NEXT command fixes the movable end and mobilizes the fixed end.   NEXT
+     may be repeated as often as needed.
+The wires is  not  visable  initially  and  after  each  NEXT  because
+     starting and ending points are same point.
+Both ends of the wire are fixed  (wire  is  saved)  when  any  command
+     (other than NEXT) is touched.
+
+
+                                 KILL WIRE
+
+The wire which is touched is deleted.
+Only one wire can be deleted between command selection.  Another  wire
+     can  be  deleted after touching one of KILL, WIRE, or NEXT.  NEXT
+     is ideal because of its handy position in menu.
+
+
+                                 MOVE WIRE
+
+The touched wire will follow the light pen.
+NEXT allows wire length and direction to be  changed.   It  puts  wire
+     into the same mode as ADD WIRE.
+
+
+                                  ADD IC
+
+A light pen detect on the grid  causes  LOGIC  to  ask  for  IC  name,
+     orientation, ad gate number.
+IC name identifies which IC to put up.  A list of all  valid  IC's  is
+     provided  by  the system program ICLIST.  Type "R ICLIST", a file
+     will be left on your disk area with the listing.
+Orientation of IC refers to rotation (in 90 degree increments).   TYPE
+     one of R (right), L (left), U (up), D (Down).  R is default (just
+     typing a carriage return).  Most IC's will have their output pins
+     aimed in selected direction.
+The NUMBER?   question  is  sometimes  asked.   The  number  you  type
+     determines  which  gate in an IC package to use.  For example, IC
+     type 7400 (quad nand gate) has 4 gates, number 1 thru 4.  IC type
+     QPOT  (actually  a  component on the 680 analog computer) expects
+     the QPOT number in answer to this question.
+Once all the questions are answered, the IC appears on the screen.  It
+     is then positioned using the light pen.
+
+
+                                  KILL IC
+
+The touched IC is deleted.
+Only one IC at a time may be deleted (just like KILL WIRE).
+                                                                Page 3
+
+
+                                  MOVE IC
+
+Touched IC can be moved to desired position.
+Another command fixes IC in place.   NEXT  is  the  ideal  command  if
+     another IC is to be moved right away.
+
+
+                                 RENAME IC
+
+Touched IC can be changed (IC name and gate number only).
+
+
+                                  ADD BUS
+
+Allows many parallel wires to be added with one operation.
+The first two wires  must  be  previously  added  with  the  ADD  WIRE
+     command.  They must be adjacent wires in the bus and at its edge.
+Touching the grid causes a different command menu to appear.
+The QUIT command (part of new menu) terminates ADD BUS without  making
+     any change.
+Touch the two wires already plotted, they will be intensified.
+Touch DONE.  Menu will once again change.
+The bus will be exteneded from the two base wires to any point on  the
+     grid touched with the light pen.
+The pattern set by the original two wires is followed.  They may be of
+     different length and have any spacing between them (except zero).
+     They must be parallel though.
+
+
+                                 KILL BUS
+
+Like KILL WIRE, except all wires touched on grid are  deleted.   There
+     is no need to touch commands between killing wires.
+
+
+                                 ADD LABEL
+
+A light pen detect on the grid causes LOGIC to ask for a label.   This
+     label is put up on the screen.
+Label will follow light pen (until another command is touched).
+A null label (just carriage return) enters a TTY command mode.  Any of
+     the following commands may be typed:
+
+        H all following labels will  be  printed  horizontally  across
+          screen.
+        V all following labels will be print vertically up the screen.
+        N forget this ADD label command and let me do something else.
+        ? prints some message similar to this.
+
+
+                                KILL LABEL
+
+Touched label is deleted.
+                                                                Page 4
+
+
+                                MOVE LABEL
+
+Touched label can be positioned with light pen.

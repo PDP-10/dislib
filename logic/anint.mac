@@ -1,0 +1,22 @@
+	TITLE ANINT - Convert real number to nearest integer
+
+;	Real Function ANINT (value)
+;
+;	There are some asssumptions made - mostly that the number
+;	does not exceed 2^27.
+
+	SEARCH L
+
+	ENTRY ANINT
+	HELLO ANINT
+	MOVM 0,@0(16)		; Do it as positive number
+	FADRI 0,(0.5)		; round
+	MULI 400		; Break up exponent and mantissa
+	EXCH 1
+	ASH 0,-243(1)		; Shift mantissa into place
+	FSC 0,233
+	SKIPGE @0(16)		; If it was negative
+	MOVNS 0			; make number negative
+	GOODBY
+
+	END

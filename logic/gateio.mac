@@ -1,0 +1,288 @@
+	TITLE GATEIO -- I/O for Gate Plotting
+
+	SEARCH B,L,UUOSYM,MACTEN
+	INIT1 <STRUCTURE>
+
+	ENTRY ICPINI,ICPFND,NEWLIN,GETCHR,GETINT,GETFLT,GETSTR
+	CHN==17			;Channel for reading pointer file
+				;And for reading IC.DAT after ICPNT.DAT finished
+; SUBROUTINE ICPINI
+;	READ ICPNT.DAT INTO CORE
+;	OPEN IC.DAT.
+
+	HELLO ICPINI
+	MOVSI T1,'DSK'		;Try device DSK first
+	MOVEM T1,ICDEV
+
+	CALL OPNINI		;Try for DSK
+	%IFE F,			;If that failed,
+	  MOVSI T1,'BJB'	;Try system file
+	  MOVEM T1,ICDEV
+	  CALL OPNINI
+	  %IFE F,		;If still failed
+	    TYPELF (?Cannot find ICPNT.DAT on DSK or BJB)
+	    EXIT
+	  %END
+	%END
+
+	CLEARM EOF		;Read entire file, count number of lines
+	CLEARM LINCNT		;Line counter
+	%LOOP
+	  CALL ICHN		;Read a character
+	  SKIPE EOF		;Keep watch for end of file
+	  GOTO CNTDN
+	  CAIN C,12		;Line feed?
+	  AOS LINCNT		;Yes, count another line
+	%GOTO
+CNTDN:	SKIPE LINCNT		;Make sure we found something
+	%IF
+	  TYPELF (? ICPNT.DAT is empty!)
+	  EXIT
+	%END
+
+	SETSTS CHN,0		;Rewind the file
+	USETI CHN,1		;Back to first block
+
+	MOVE T1,LINCNT		;We need 3 words for each line in the file
+	IMULI T1,3		;2 for IC name, 1 for Byte number
+	FUNCT ALCOR.##,T1	;Allocate a block of core
+	%IFL 0,			;If failure,
+	  TYPELF (? Not enough core for IC table)
+	  EXIT
+	%END
+	MOVEM 0,TABLE		;Store address of table
+
+	MOVE P1,LINCNT		;Number of lines to read
+	MOVE P2,TABLE		;Pointer into table to store info
+	HRLI P2,(POINT 7,0)	;Generally used as a byte pointer
+	%LOOP			;Line loop for reading ICPNT file
+	  MOVEI P3,^D10		;Read 10 character IC name
+	  %LOOP
+	    CALL ICHN
+	    IDPB C,P2
+	  %SOJG P3,		;Copy 10 characters
+	  MOVEI T4,ICHN
+	  CALL I$DECI##		;Read character number
+	  ADDI P2,1		;Make byte pointer point to end of 3rd word
+	  MOVEM T1,0(P2)	;Store count
+	%SOJG P1,		;Loop thru all lines
+
+	CLOSE CHN,		;Done with the file
+	MOVE T1,[SIXBIT .IC.]	;Find the big file now
+	MOVSI T2,'DAT'
+	CLEARB T3,T4
+	LOOKUP CHN,T1
+	  CAIA
+	%IF			;If file not found
+	  TYPELF (?File IC.DAT not found with ICPNT.DAT)
+	  EXIT
+	%END
+
+	GOODBYE
+
+; Subroutine OPNINI
+; Open ICPNT.DAT file on device ICDEV
+; Sets up only one buffer
+; Returns 0 in F if failed, -1 if success.
+
+OPNINI:	MOVEI T1,.IOASC		;Read in ASCII mode
+	MOVE T2,ICDEV		;Device
+	MOVEI T3,IBUF		;Buffer header
+	CLEAR F,		;Assume failure (its easier that way)
+	OPEN CHN,T1		;Try for the file
+	  RETURN		;Failed, give fail return
+	MOVE T1,[SIXBIT .ICPNT.];Now try for the right file
+	MOVSI T2,'DAT'
+	CLEARB T3,T4
+	LOOKUP CHN,T1
+	  RETURN		;Failed
+	FUNCT ALCOR.##,<[203]>	;allocate a buffer
+	%IFL 0,
+	  TYPELF (? Not enough core for Input buffer)
+	  EXIT
+	%END
+	EXCH 0,.JBFF##		;Set up address of where we want buffer
+	INBUF CHN,1		;Allocate 1
+	MOVEM 0,.JBFF##		;Restore first free
+	SETO F,			;Flag sucess
+	RETURN
+
+
+
+; SUBROUTINE ICPFND (IERR,ICTYPE)
+;	POSITION INPUT TO ICTYPE IC.  IERR RETURNED .TRUE. IF NO SUCH IC.
+;	Checks to make sure IC really there (It reads IC line)
+
+	HELLO ICPFND
+	MOVEI T1,@1(16)		;address of 2 word IC name
+	MOVE P1,0(T1)		;Load IC name into P1/P2
+	MOVE P2,1(T1)
+	MOVE P3,TABLE		;Pointer into table in P3
+	MOVE P4,LINCNT		;And IC count in P4
+
+	%LOOP			;Search table
+	  CAMN P1,0(P3)		;Got a match?
+	  CAME P2,1(P3)		;on both words
+	  %IF			;Match
+	    MOVE T1,2(P3)	;Pick up character number
+	    IDIVI T1,5*200	;Convert to block number
+	    USETI CHN,1(T1)	;Read that block next (Block 1 is first)
+	    INPUT CHN,		;Read that block
+	    MOVN T1,T2		;Remove # chars to be skipped from counter
+	    ADDM T1,IBUF+.BFCTR
+	    IDIVI T2,5		;Get a word number
+	    ADDM T2,IBUF+.BFPTR	;Skip over that many words
+	    %IFG T3,		;If we have some bytes to skip
+	      %LOOP		;Skip bytes in word
+	        IBP IBUF+.BFPTR	;Else, increment byte pointer
+	      %SOJG T3,
+	    %END
+	    SETOM NEEDLN	;Flag that a new line must be read
+	    CALL NEWLIN		;So read it
+	    CALL IFCHR		;Check for "I"
+	    CAIE C,"I"		;For "I name" line
+	    CAIN C,"="		;or  "= name" for duplicate
+	      CAIA
+	      GOTO WRGPOS	;If not, we're wrong
+	    CALL IFCHR		;Read space
+	    FUNCT GETSTR,<TMPBUF,[^D10]>	;Read 10 characters
+	    MOVEI T1,@1(16)	;pick up name
+	    MOVE P1,0(T1)
+	    MOVE P2,1(T1)
+	    CAMN P1,TMPBUF+0	;Got a match?
+	    CAME P2,TMPBUF+1
+	    CAIA		;No
+	    %IF			;IC types did not match
+WRGPOS:	      TYPELF ? Mismatch between ICPNT.DAT and IC.DAT
+	      SETOM @0(16)	;Flag error
+	      GOODBYE
+	    %END
+	    SETZM @0(16)	;Return Ok
+	    RETURN		;Nothing more to do
+	  %END
+	  ADDI P3,3		;Advance to next entry
+	%SOJG P4,		;And loop till no more left
+	SETOM @0(16)		;Return not found error
+	GOODBYE
+
+
+
+; SUBROUTINE NEWLIN
+;	MOVE ON TO NEXT LINE
+
+	HELLO NEWLIN
+	SKIPE NEEDLN		;Do we still have some of old line left?
+	%IF			;Get rid of old stuff
+	  %LOOP			;Flush rest of line
+	    CALL ICHN		;Look for line feed
+	    CAIE C,12
+	  %GOTO
+	%END
+	CLEARM NEEDLN		;Ok to move on to new line now
+	RETURN
+
+
+
+; SUBROUTINE GETCHR (CHAR)
+;	RETURN NEXT CHARACTER IN LINE.  LEFT JUSTIFIED, BLANK FILLED.
+
+	HELLO GETCHR
+	CALL IFCHR		;Get a character within line
+	CAIN C,.CHLFD		;Line feed?
+	MOVEI C," "		;yes, don't return that
+	MOVE T1,[ASCII .     .]	;Get blank fill
+	DPB C,[POINT 7,T1,6]	;Store character
+	MOVEM T1,@0(16)		;Return character
+	GOODBYE
+
+
+
+; SUBROUTINE GETINT (I)
+;	READ INTEGER
+
+	HELLO GETINT
+	MOVEI T4,IFCHR		;Input routine
+	CALL I$DECI##		;Read integer
+	MOVEM T1,@0(16)		;Return number
+	GOODBYE
+
+
+
+; SUBROUTINE GETFLT (A)
+;	READ REAL NUMBER
+
+	HELLO GETFLT
+	MOVEI T4,IFCHR		;Input routine
+	MOVEI T2,^D10		;Read base 10
+	CALL I$REAL##		;Read floating number
+	MOVEM T1,@0(16)		;Return
+	GOODBYE
+
+
+
+; SUBROUTINE GETSTR (STR,N)
+;	READ THE NEXT N CHARACTERS INTO STR.  NO BLANK PADDING, ONLY N CHARS
+;	ARE STORED IN STR.
+
+	HELLO GETSTR
+	MOVEI P1,@0(16)		;Setup byte pointer to string
+	HRLI P1,(POINT 7,0)
+	SKIPN P2,@1(16)		;Character count
+	RETURN			;If 0 count, do nothing
+	%LOOP			;Read character loop
+	  CALL IFCHR		;Read next character
+	  CAIN C,.CHLFD		;Return blanks at end of line
+	  MOVEI C," "
+	  IDPB C,P1		;Store in users buffer
+	%SOJG P2,
+	RETURN
+
+
+
+; Subroutine IFCHR (Input Formatted Character)
+; Read next character within line.  Returns line feeds when no more on line
+
+IFCHR:	SKIPE NEEDLN		;More left on line?
+	%IF			;yes
+	  CALL ICHN		;Read a real character
+	  CAIN C,.CHCRT		;Carriage return?
+	  GOTO IFCHR		;yes, ignore it
+	  CAIN C,.CHLFD		;Line feed?
+	  SETOM NEEDLN		;Yes, need a new line now
+	%ELSE			;No more left
+	  MOVEI C,.CHLFD	;Just return line feeds
+	%END
+	RETURN
+
+
+; Subroutine ICHN
+; Input next character from channel CHN, return in C
+
+ICHN:	SOSL IBUF+.BFCNT	;Anything in the buffer?
+	GOTO ICHN1		;yes
+	CLEARM EOF		;No, assume no end of file
+	IN CHN,			;read next buffer
+	GOTO ICHN		;Excellent
+	SETOM EOF		;Error, assume end of file
+	MOVEI C,.CHLFD		;Return end of line
+	RETURN
+
+ICHN1:	ILDB C,IBUF+.BFPTR	;Got a character, get it.
+	RETURN
+
+
+LINCNT:	BLOCK 1		;Number of lines in ICPNT.DAT
+			;Number of entries in TABLE
+TABLE:	BLOCK 1		;Address of table made from ICPNT.DAT
+			;Contains LINCNT entries.  Each with 3 words.
+			;First 2 words are IC name (ASCII)
+			;Last word is byte number in IC.DAT of start of IC
+ICDEV:	BLOCK 1		;Device where ICPNT and IC.DAT found
+			;'BJB' or 'DSK'
+IBUF:	BLOCK 3		;Input buffer header
+EOF:	BLOCK 1		;Set to -1 on end of file
+NEEDLN:	BLOCK 1		;When set to -1, we can read only spaces until
+			;NEWLIN called (Set to -1 before first read and
+			;each time end of line found).
+TMPBUF:	BLOCK 2		;Read IC name into here for position check
+	END

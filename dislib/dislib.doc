@@ -1,0 +1,1689 @@
+%RUNOFF-W-JEC, Unexpected text at end of command: ".HYPHEN SYS:HYPHEN"
+	on output page 1; on input line 1 of page 1 of file "OLDA:[WRITEUP.DEC10.GRAPHICS]DISLIB.RND;64"
+
+
+
+                   The Pennsylvania State University
+                    Engineering Computer Laboratory
+
+                              DECsystem-10
+
+                                 DISLIB
+                Display Library Package Reference Manual
+
+                             February 1983
+
+
+
+
+
+1  GENERAL DESCRIPTION
+
+DISLIB is a system of subroutines designed to provide easy  access  from
+Fortran  to the DEC 340 display scope.  DISLIB works with the concept of
+a "picture"; a picture is a single logical  unit  of  display.   Various
+operations   may   be   performed   on  pictures,  such  as  definition,
+modification, and deletion.  Picture storage is  allocated  dynamically.
+All  details of storage allocation and management are handled by DISLIB.
+Thus the Fortran programmer  can  concentrate  on  the  details  of  his
+problem program.
+
+
+
+1.1  Loading Instructions
+
+In order to load DISLIB the following sequence is necessary:
+
+          _          .LOAD yours,REL:DISLIB/SEARCH
+
+where "yours" is the list of your programs calling the DISLIB package.
+
+
+
+1.2  Programming Examples
+
+A number of examples of DISLIB programs are in area FOR:   (the  Fortran
+library)  under the name DISP??.  DISP01 is the simplest example, DISP02
+is a little longer and so forth.  It is suggested that these programs be
+printed and executed by the novice DISLIB user.
+DISLIB Display library reference manual                         Page 2
+DESCRIPTION OF SUBROUTINES
+
+
+2  DESCRIPTION OF SUBROUTINES
+
+2.1  Initialization
+
+
+
+Name:  INITT                        Mnemonic:  INITializaTion
+
+Calling sequence:
+
+            CALL INITT
+
+Description:
+                   ____   This subroutine must be  called  prior  to  the  call  of  any  other
+   subroutine  in  the DISLIB package.  Failure to call this routine may
+   result in run-time failure in a number of ways.  Typically  the  call
+   would be the first statement in a program.
+
+   This subroutine can also be called to terminate use of  the  display.
+   It  erases  the screen and returns the display to the monitor pool of
+   free devices.   It  also  frees  all  dynamic  storage  used  by  any
+   initialized display pictures.
+
+
+
+2.2  Picture Definition And Display
+
+  _______A picture can be defined as the smallest unit of display  which  can  be
+individually  manipulated  (this is not quite true; see the point modify
+subroutines).  A picture consists of a set of points and lines which are
+logically  related.  Any number of pictures may be defined and displayed
+simultaneously; however storage limitations put an upper  bound  on  the
+order  of  thirty.   Pictures  may  be independently defined, displayed,
+modified and deleted.
+
+                                                    _______  _______Most picture-controlled graphics routines require a picture  pointer  as
+an  argument.   This  is  a  single  word  variable  of  any  type which
+determines which picture is being referenced.  The  convention  is  that
+the  first  argument  of  a  picture  controlled  routine is the picture
+pointer.  A picture pointer must be initialized after calling INITT  and
+before  calling  the  picture  controlled  graphics  subroutines.   This
+initialization can be done in two ways.  The first is simply to set  the
+picture  pointer to zero.  The second takes advantage of the fact that a
+picture can have a name; this way is to set the  picture  pointer  to  a
+character string:
+
+     PICT='name'
+
+'name' may be anything the programmer chooses; most typically it is  the
+same  as the Fortran name of the variable.  Giving a picture a name will
+help identify it in diagnostic messages.  If the picture pointer is  set
+to  zero rather than a character string the DISLIB system will make up a
+name for it.
+DISLIB Display library reference manual                         Page 3
+Picture Definition and display
+
+
+Scaling of the picture is determined by setting the virtual  and  screen
+windows.   The virtual window is an imaginary boundary; it is defined in
+the  units  used  to  measure  the  objects  being  described.   Objects
+appearing outside the virtual window will not appear.  The screen window
+is the part of the physical screen into  which  the  virtual  window  is
+mapped.   The  screen  window  is measured in raster units; the physical
+screen extends from 0 to 1023 rasters in both X and Y  directions.   Any
+screen window must be wholely contained within the physical screen.  The
+initial virtual window extends from 0.0 to 1023.0 in both X and  Y;  the
+initial  screen  window extends from 0 to 1023 in both coordinates.  The
+virtual and screen windows are  set  by  calls  to  VRWNDO  and  SCWNDO,
+respectively.
+
+Intensity of the picture may be  varied  from  0  to  15.   The  default
+intensity  is  10; this may be changed by a call to SETINT.  The picture
+will not be displayed until a specific request is made  to  display  it;
+this  is  done through the DISPLAY or DYNADD subroutines.  A picture may
+be enabled or disabled for detection by the light pen.  The  default  is
+to be enabled; this may be changed by calling SETLP.
+
+The picture-pointer is  actually  the  machine  address  of  a  "picture
+control  block" (PCB) which contains information about the picture.  The
+PCB is allocated from dynamic free core; care should  be  taken  not  to
+destroy  the  picture-pointer  as  this  would effectively lose the core
+allocated by the picture (as far as the Fortran program  is  concerned).
+In  addition  to  the PCB, a minimum of 100 words is initially allocated
+for display instruction storage; this may be changed by calling PICTUR.
+
+Under some conditions it  is  desirable  to  insure  that  dynamic  free
+storage  is  available.   The primary example of this is a real time job
+running locked in core; it is not possible to expand core when a job  is
+locked.   The  preallocation  can  be  done through a call to the ALCORE
+subroutine:
+
+          CALL ALCORE(NWORDS)
+
+Note:  this is a Fortran rather than a DISLIB subroutine.  NWORDS is the
+number of words to reserve; on return form this subroutine at least this
+much storage will be available in a common pool.   The  common  pool  is
+used  by  the  DISLIB  system,  for device I/O buffers and for any other
+subroutines requiring dynamic free core.  The amount of core required by
+a  picture  can  be  estimated  using  the  LPICT  function; there is an
+additional 25 words (approximately) required for the PCB.
+
+
+DISLIB Display library reference manual                         Page 4
+Picture Definition and display
+
+
+Name:  PICTUR                       Mnemonic:  define a PICTURe
+
+Calling sequence:
+
+            CALL PICTUR(PLOT,'name',ISIZE)
+
+   PLOT     is the "picture-pointer" to  be  used  in  future  calls  to
+            picture controlled graphics routines.
+   'name'   is the name the Fortran programmer wishes to  give  to  this
+            picture;   it   will  identify  the  picture  in  diagnostic
+            messages.  'name' should be enclosed in quotes or  the  name
+            may  also  be  specified  as  a  Fortran variable containing
+            character data.
+   ISIZE    is optional and is the initial size of  the  display  buffer
+            for  this picture.  Use of this parameter allows the Fortran
+            programmer  to  efficiently   control   the   dynamic   core
+            allocation of the display buffer.
+
+Description:
+
+   A call to PICTUR has the following effects:
+
+   1.  If the picture is being displayed at the time of the call, it  is
+       removed from the active display list.
+
+   2.  The display buffer if any is returned to dynamic free storage.
+
+   3.  The scaling of the picture is set up to be 0.0 - 1023.0 in both X
+       and Y axes.
+
+   4.  The light pen is enabled, and the intensity is set to 10.
+
+
+   Calling this subroutine is required only if it is  desired  that  the
+   initial size of the display buffer be set.
+
+Restrictions:
+
+   Unlike the rest of DISLIB, picture pointers may not be initialized to
+   a character string prior to calling PICTUR.  They must instead be set
+   to zero.
+
+Associated messages:
+
+   ?Warning - argument not zero or valid picture pointer
+   The first argument to PICTUR is not  zero  or  a  previously  defined
+   picture  pointer.   The  probable  cause  is  that the programmer has
+   forgotten to zero the picture pointer.
+
+
+DISLIB Display library reference manual                         Page 5
+Picture Definition and display
+
+
+Name:  PICRST                       Mnemonic:  PICture ReSeT
+
+Calling sequence:
+
+            CALL PICRST(PICPNT)
+
+   PICPNT   A valid picture pointer.
+
+Description:
+
+   PICRST will kill a picture.  If the picture is being displayed; it is
+   removed  from  the display list.  All dynamic storage associated with
+   the picture is returned  to  the  free  storage  list.   The  picture
+   pointer PICPNT is set to zero.  Conceptually, this subroutine differs
+   from PICTUR in that PICTUR returns a null  picture;  this  subroutine
+   completely deletes the picture.
+
+
+Name:  DISPLAY                      Mnemonic:  DISPLAy picture(s)
+
+Calling sequence:
+
+            CALL DISPLAY(PICTURE-POINTER,...,PICTURE-POINTER)
+
+Description:
+
+   Any number of arguments may be supplied in a call  to  DISPLAY;  each
+   argument  must  be  a  valid picture-pointer.  If an argument has not
+   been defined, an error message is printed and execution is continued.
+   If  no  arguments  are  supplied  to  DISPLAY, all picture controlled
+   graphics are removed from display.
+
+   NOTE:  The actual name of the subroutine  is  "DISPLA",  however  the
+   compiler  will  ignore  all  characters  in a variable name after the
+   sixth, so "DISPLAY" may be used in a Fortran program.
+
+Associated messages:
+
+   ?Argument #n not defined as picture
+   ?Picture reference deleted
+   One of the arguments was not a valid picture pointer.   The  argument
+   has been ignored.
+
+   ?Device DIS is not available
+   The display is not available to this job.  Execution of  the  program
+   will continue.
+
+   ?No free IO channels
+   There are no free software IO channels.   A  maximum  of  fifteen  IO
+   channels  may  be in use; one for each device or file currently open.
+   Execution of the program will continue.
+
+
+DISLIB Display library reference manual                         Page 6
+Picture Definition and display
+
+
+Name:  DYNADD                       Mnemonic:  DYNamic ADD
+
+Calling sequence:
+
+            CALL DYNADD(PICPNT)
+
+   PICPNT   A valid picture pointer
+
+Description:
+
+   The picture is dynamically added to the current display list  without
+   removing  any  of  the  pictures  already displayed.  If there are no
+   other pictures being displayed, this routine functions like DISPLAY.
+
+Associated messages:
+
+   ?Device DIS is not available
+   The display is not available to this job.  Execution continues.
+
+   ?No free IO channels
+   There are no free software IO channels.   A  maximum  of  fifteen  IO
+   channels  may  be in use; one for each device or file currently open.
+   Execution of the program will continue.
+
+
+Name:  DYNREM                       Mnemonic:  DYNamic REMove
+
+Calling sequence:
+
+            CALL DYNREM(PICPNT)
+
+   PICPNT   A valid picture pointer.
+
+Description:
+
+   The picture is removed from the list of pictures being displayed now.
+   If  the  picture  was not being displayed, the routine has no effect.
+   DYNREM does not modify the picture; it is used  simply  to  remove  a
+   picture  from  display.  The picture may be displayed at a later time
+   (through a call to DYNADD or DISPLAY) if desired.  PICRST  should  be
+   used to reset the picture.
+
+
+
+2.3  Plotting Level Routines
+
+The following six subroutines are the basic operations  with  which  any
+picture  is  defined.   All subroutines that add data to the display, at
+some level or another, call these subroutines.  There are two  forms  of
+the subroutines:  absolute coordinate, where the coordinate specified is
+absolute with respect to the virtual window,  and  relative,  where  the
+coordinate  specified  is relative to the last position of the beam.  In
+all cases the new beam position becomes the coordinate specified in  the
+calling statement.
+DISLIB Display library reference manual                         Page 7
+Plotting Level Routines
+
+
+2.3.1  Absolute Coordinate Routines -
+
+
+Name:  MOVA                         Mnemonic:  MOVe Absolute
+
+Calling sequence:
+
+            CALL MOVA(PLOT,X,Y)
+
+   PLOT     a valid picture-pointer.
+   X        X-axis coordinate
+   Y        y-axis coordinate
+
+Description:
+
+   This routine moves the beam to the coordinate specified  relative  to
+   the scaling of the screen.
+
+
+Name:  PNTA                         Mnemonic:  PoiNT Absolute
+
+Calling sequence:
+
+            CALL PNTA(PLOT,X,Y)
+
+   PLOT     A valid picture-pointer.
+   X        X-axis coordinate
+   Y        Y-axis coordinate
+
+Description:
+
+   A point is plotted at the coordinate specified,  which  then  becomes
+   the new beam position.
+
+
+Name:  DRWA                         Mnemonic:  DRaW Absolute
+
+Calling sequence:
+
+            CALL DRWA(PLOT,X,Y)
+
+   PLOT     A valid picture-pointer
+   X        X-axis coordinate
+   Y        Y-axis coordinate
+
+Description:
+
+   This subroutine draws a vector to the specified  coordinate  relative
+   to the scaling of the screen.  The end point of the vector is the new
+   beam position.
+DISLIB Display library reference manual                         Page 8
+Plotting Level Routines
+
+
+2.3.2  Relative Coordinate Routines -
+
+For the following three routines, the coordinate specifed is relative to
+the current position of the beam.
+
+
+Name:  MOVR                         Mnemonic:  MOVe Relative
+
+Calling sequence:
+
+            CALL MOVR(PLOT,DX,DY)
+
+   PLOT     A valid picture-pointer
+   DX       displacement along X-axis
+   DX       displacement along Y-axis
+
+Description:
+
+   This subroutine moves the beam by the displacement specified  in  its
+   arguments.
+
+
+Name:  PNTR                         Mnemonic:  PoiNT Relative
+
+Calling sequence:
+
+            CALL PNTR(PLOT,DX,DY)
+
+   PLOT     a valid picture pointer
+   DX       displacement along X-axis
+   DY       displacement along Y-axis
+
+Description
+
+   The beam position is moved and a point plotted.
+
+
+Name:  DRWR                         Mnemonic:  DRaW Relative
+
+Calling sequence:       CALL DRWR(PLOT,DX,DY)
+
+   PLOT     A valid picture-pointer
+   DX       displacement along X-axis
+   DY       displacement along Y-axis
+
+Description:
+
+   A vector is drawn along the given displacement.  The end point of the
+   vector becomes the new beam position.
+DISLIB Display library reference manual                         Page 9
+Light Pen
+
+
+2.4  Light Pen
+
+Graphics input is provided by the light  pen  routines.   Devices  other
+than  the  light  pen have been connected to the scope.  These include a
+joystick,  data  tablet,  and  mouse.   The  other  devices  are  upward
+compatible  with  the  light  pen.   The  lightpen is limited in that it
+detects vectors drawn on the screen.  No lightpen detect can occur  from
+an  unlit  area on the screen.  The other input devices can all provides
+detects anywhere on the screen regardless of what is being displayed.
+
+
+Name:  LTPEN                        Mnemonic:  LighT PEN
+
+Calling sequence:
+
+            CALL LTPEN(PICPNT,LDET,X,Y)
+
+   PICPNT   A valid picture pointer
+   IDET     A LOGICAL variable, .TRUE.  if a detect occurred .FALSE.  if
+            a detect did not occur.
+   X        The X-axis coordinate of the detect
+   Y        The Y-axis coordinate of the detect
+
+Description:
+
+   This subroutine can be used to determine if a light  pen  detect  has
+   occurred,  and  if  so  to  return the coordinate of the detect.  The
+   coordinate returned is relative to the scaling of the picture pointer
+   PICPNT.  The detect will not necessarily have occurred in the picture
+   PICPNT.
+
+Restrictions:
+
+   If no display is in progress, the routine  will  always  return  with
+   LDET equal to .FALSE.
+
+
+DISLIB Display library reference manual                        Page 10
+Light Pen
+
+
+Name:  LPWAIT                       Mnemonic:  Light Pen WAIT
+
+Calling sequence:
+
+            CALL LPWAIT(IX,IY)
+
+   IX       The coordinates of the light pen detect (raster units).
+   IY
+
+Description:
+
+   The LPWAIT subroutine can be used to wait for  a  light  pen  detect.
+   The  job  will  sleep  until  a light pen detect occurs.  Use of this
+   subroutine is the best way to wait  for  a  light  pen  detect.   The
+   raster  coordinates  returned  by this subroutine may be converted to
+   scaled  coordinates  by  a  call  to  the  subroutine  RSTOSC.    The
+   subroutine  LPRST  should  be  called  after processing the light pen
+   detect if multiple detects are not desired, i.e.  as when  processing
+   a menu.
+
+
+Name:  LPRST                        Mnemonic:  Light Pen ReSeT
+
+Calling sequence:
+
+            CALL LPRST
+
+Description:
+
+   This subroutine can be used to clear the light  pen.   It  should  be
+   called after processing a light pen detect but before again calling a
+   light pen input subroutine (LTPEN, LPWAIT,  etc.).   This  subroutine
+   should  be used when it is not desirable to process multiple detects,
+   for example, when the light pen is used to control the program via  a
+   menu.
+
+
+
+2.5  Character Generation
+
+Several subroutines are supplied to  plot  character  information.   The
+entire  printable  ASCII character set (except for lower case) is in the
+default character set.  Other character sets, including one  with  lower
+case, may be requested by calling the appropriate subroutine.  This is a
+load time function only, the actual call need not  be  executed  in  the
+program.  Only one character set may be used by the program; otherwise a
+multiply defined global will result.
+
+
+DISLIB Display library reference manual                        Page 11
+Character generation
+
+
+Name:  CHRPLT                       Mnemonic:  CHaRacter PLoT
+
+Calling sequence:
+
+            CALL CHRPLT(PICT,STRING,NCHAR)
+
+   PICT     A valid picture pointer
+   STRING   A string of ASCII characters, left justified
+   NCHAR    The number of characters in STRING
+
+Description:
+
+   Characters are plotted at the current beam position.  The size of the
+   character  depends  on the character set in use; it is independent of
+   the scaling of the picture.  For the  standard  character  sets,  the
+   size  is  about  .11 inches high by .073 inches wide (12 raster units
+   by 8 raster units).  A space of about .055 inches (6 raster units) is
+   left  between  characters.  The characters plotted are not subject to
+   the normal clipping of pictures; if an attempt is made  to  plot  off
+   the  screen  the  characters will appear at the left hand edge of the
+   screen one line down.  CHRPLT is significantly faster and  uses  less
+   storage  than SYMBOL; therefore it should be used for any application
+   not requiring non-standard character size or orientation.   If  NCHAR
+   is  negative, the absolute value of NCHAR is the number of characters
+   in the string, and the character string is plotted with the end point
+   being  the  current beam position.  In this case the beam position is
+   not moved.
+
+Restrictions:
+
+   The beam position must be inside the current screen window  prior  to
+   calling  CHRPLT.   If  it  is  not,  the character string will not be
+   plotted and an error message generated.
+
+Associated messages:
+
+   ?Invalid number of characters
+
+   The number of characters specified in a call to CHRPLT was not in the
+   range of 1 to 100.
+
+
+   ?Outside screen window
+
+   CHRPLT was called with the beam position outside the  screen  window.
+   The character string will not be plotted.
+
+
+DISLIB Display library reference manual                        Page 12
+Character generation
+
+
+Name:  SYMBOL                       Mnemonic:  SYMBOL generation
+
+Calling sequence:
+
+            CALL SYMBOL(PICT,STRING,NCHAR,X,Y,SIZE,THETA)
+
+   PICT     A valid picture pointer
+   STRING   The string to be plotted, consisting of left-justified ASCII
+            characters
+   NCHAR    The number of characters in STRING
+   X        The starting X-coordinate for the character string
+   Y        The starting Y-coordinate for the character string
+   SIZE     The size of the characters, relative to the current scaling
+   THETA    The rotation, in  radians,  to  be  applied  to  the  entire
+            string.
+
+Description:
+
+   This subroutine will plot a series of characters on the screen.   The
+   absolute  value  of  NCHAR is the number of characters to be plotted.
+   If NCHAR is positive, the string will  be  plotted  starting  at  the
+   (X,Y) coordinate specified; if NCHAR is negative the end point of the
+   string will be the (X,Y) coordinate specified.  The  characters  will
+   be  SIZE units high; SIZE is relative to the current scaling in the Y
+   direction.  This holds even if the character string is rotated.   The
+   size  of  the  characters  is in the same ratio as those generated by
+   CHRPLT; i.e.  if the character is 12 units high the width will  be  8
+   units,  with  a  space  of  6 units left between each character.  The
+   actual width of the characters is independent of the scaling  in  the
+   X-direction.   The characters are subject to the normal clipping of a
+   picture; i.e.  if  the  characters  should  be  plotted  outside  the
+   virtual   window  they  will  not  appear.   The  characters  may  be
+   compressed or expanded by calling the SETDST subroutine.
+
+
+DISLIB Display library reference manual                        Page 13
+Character generation
+
+
+Name:  NUMPLT                       Mnemonic:  NUMber PLoT
+
+Calling sequence:
+
+            CALL NUMPLT(PICT,VALUE,NDIGIT)
+
+   PICT     A valid picture pointer
+   VALUE    The floating point number to be plotted.
+   NDIGIT   The minimum number of significant digits to be plotted.
+
+Description:
+
+   A floating point number is converted to a character string  and  then
+   plotted  using  CHRPLT.   Therefore  the  restrictions of CHRPLT with
+   respect to beam position also hold.  The algorithm for converting the
+   floating  point  number  to  a  character  string  is the same as for
+   NUMBER.  If NDIGIT is negative, the absolute value of NDIGIT  is  the
+   number  of significant digits, and the string is plotted with the end
+   point at the current beam position.  In this case, the beam  position
+   is not moved.
+
+Restrictions:
+
+   The number of significant digits must be in the range 1 to 9.
+
+Associated messages:  (see also CHRPLT)
+
+   ?Number of significant digits invalid
+
+   The number of significant digits is not in the range 1 to 9.
+
+
+DISLIB Display library reference manual                        Page 14
+Character generation
+
+
+Name:  NUMBER                       Mnemonic:  NUMBER
+
+Calling sequence:
+
+            CALL NUMBER(PICT,VALUE,NDIGIT,X,Y,SIZE,THETA)
+
+   PICT     A picture pointer
+   VALUE    Floating point number to be plotted.
+   NDIGIT   Minimum number  of  significant  digits  to  be  used.   The
+            maximum  number of character positions used will be NDIGIT+6
+            (leaving room for a minus sign, a decimal  point,  and  a  4
+            character exponent).
+   X        The starting  or  ending  X  coordinate  for  the  character
+            string.
+   Y        The starting  or  ending  Y  coordinate  for  the  character
+            string.
+   SIZE     Size of characters to be plotted, relative  to  the  current
+            scaling in the Y direction.
+   THETA    The rotation, in  radians,  to  be  applied  to  the  entire
+            character string.
+
+Description:
+
+   A floating point number  is  converted  to  a  character  string  and
+   plotted  using  SYMBOL.   X,  Y, SIZE, and THETA are passed to SYMBOL
+   without modification.  If NDIGIT is negative, the end  point  of  the
+   character  string  will  be  the  specified  (X,Y)  coordinates.  The
+   floating point number is converted to characters  using  the  Fortran
+   ENCODE  processor  according to the following algorithm:  let N equal
+   the number of significant digits requested and P equal the  power  of
+   ten  of  the  argument,  i.e.   10**P  LE VALUE LE 10**(P+1).  If the
+   absolute  value  of  P  is   greater   than   4,   use   the   FORMAT
+   (1PE(N+5).(N-1)).  Otherwise, use the FORMAT (FW.D).  If P is greater
+   than or equal to 0, W=MAX(P,N)+3 and D=MAX(0,N-P-1).  If  P  is  less
+   than  zero, use W=N-P+2 and D=N-P-1.  This will result in a character
+   string  of  minimum  length  but  having  the  required   number   of
+   significant digits.
+
+Associated messages:
+
+   ?Number of significant digits invalid
+   The absolute value of NDIGIT, the number of  significant  digits,  is
+   not in the range 1 through 9.
+
+
+DISLIB Display library reference manual                        Page 15
+Character generation
+
+
+Name:  DLCSET                       Mnemonic:  Display Lower Case SET
+
+Calling sequence:
+
+            CALL DLCSET
+
+Description:
+
+   A special character set,including all lower case characters,  may  be
+   requested  by calling this subroutine.  The call performs a load time
+   function only; it need not be actually executed in the program to get
+   the  lower  case  character  set.   The lower case character set will
+   require slightly more storage than the default character set.
+
+
+Name:  SETDST                       Mnemonic:  SET DiSTortion value
+
+Calling sequence:
+
+            CALL SETDST(VALUE)
+
+   VALUE    A floating point number between 0.1 and 10.0
+
+Description:
+
+   SETDST will set the multiplier for the width of characters  drawn  by
+   SYMBOL  and  NUMBER; it does not affect characters drawn by CHRPLT or
+   NUMPLT.  If SETDST is greater than 1.0, characters will appear to  be
+   wider  than  normal;  if  it  is less than 1.0 they will appear to be
+   narrower than normal.  SETDST does  not  affect  the  height  of  the
+   characters.  SETDST sets the multiplier for all characters regardless
+   of what picture they may be in.
+
+Default values:
+
+   If SETDST is not called, the default value is 1.0
+
+Restrictions:
+
+   VALUE must be between 0.1 and 1.0
+
+Associated messages
+
+   ?Distortion value out of range
+
+   VALUE is not a floating point number in the range 0.1 to 10.0
+DISLIB Display library reference manual                        Page 16
+Windowing
+
+
+2.6  Windowing
+
+
+
+Name:  SETSCL                       Mnemonic:  SET SCaLing
+
+Calling sequence:
+
+            CALL SETSCL(PLOT,XMAX,XMIN,YMAX,YMIN)
+
+   PLOT     A valid picture pointer
+   XMAX     Maximum X coordinate of virtual window
+   XMIN     Minimum X coordinate of virtual window
+   YMAX     Maximum Y coordinate of virtual window
+   YMIN     Minimum Y coordinate of virtual window
+
+Description:
+
+   This subroutine sets  the  extent  of  the  virtual  window.   It  is
+   functionally  identical  to  VRWNDO.   No  data  plotted  outside the
+   extents specified will appear on the screen.  The virtual  window  is
+   mapped into the screen window set by a call to SCWNDO; care should be
+   taken that this does not distort the data.
+
+Default values:
+
+   The default values for XMAX,XMIN,YMAX, and YMIN  in  that  order  are
+   1023.0, 0.0, 1023.0, and 0.0.
+
+Restrictions:
+
+   XMAX must be greater than XMIN, YMAX must be greater than YMIN.   The
+   diference between maximum and minimum must exceed 1.0E-35.
+
+Associated Messages:
+
+   ?Difference in scaling parameters too small or negative
+
+   The conditions that XMAX>XMIN+1.0E-35 and YMAX>YMIN+1.0E-35 have  not
+   been held.  The subroutine call is ignored.
+
+
+DISLIB Display library reference manual                        Page 17
+Windowing
+
+
+Name:  SCWNDO                       Mnemonic:  SCreen WiNDOw
+
+Calling sequence:
+
+            CALL SCWNDO(PICT,IX,IXL,IY,IYL)
+
+   PICT     A valid picture pointer
+   IX       Minimum X coordinate of screen window in raster units
+   IXL      Length of screen window in X direction in raster units
+   IY       Minimum Y coordinate of screen window in raster units
+   IYL      Length of screen window in Y direction in raster units
+
+Description:
+
+   SCWNDO sets the screen window for a picture.  No data plotted for the
+   picture   will   appear  outside  the  screen  window.   The  scaling
+   parameters set by a call to VRWNDO or SETSCL correspond to the scaled
+   extents of the screen window.
+
+Default values:
+
+   If  SCWNDO  is  not  called,  the  default  values  are  IX=IY=0  and
+   IXL=IYL=1023.  This corresponds to the screen window being the entire
+   screen.
+
+Restrictions
+
+   The quantities IX, IY, IX+IXL, IY+IYL must all be in the range  0  to
+   1023.
+
+Associated messages:
+
+   ?Window parameters invalid
+
+   The arguments specified in a call to SCWNDO do  not  obey  the  above
+   restriction.
+
+
+DISLIB Display library reference manual                        Page 18
+Windowing
+
+
+Name:  VRWNDO                       Mnemonic:  ViRtual WiNDOw
+
+Calling sequence:
+
+            CALL VRWNDO(PLOT,X,XL,Y,YL)
+
+   PLOT     A valid picture pointer
+   X        The minimum scaled X coordinate of the virtual window
+   XL       The extent of the scaled virtual window in the X direction
+   Y        The minimum scaled Y coordinate of the virtual window.
+   YL       The extent of the scaled virtual window in the Y direction.
+
+Description:
+
+   VRWNDO sets the virtual window for a given picture.  No data  plotted
+   outside  the extents specified in a call to VRWNDO will appear on the
+   screen.  The virtual window is mapped into the  screen  window;  care
+   should be taken that this does not distort the data potted.
+
+Default values:
+
+   If  VRWNDO  is  not  called,  the  default  values  are  X=Y=0.0  and
+   XL=YL=1023.0
+
+Restrictions:
+
+   Both XL and YL must be greater than 0.
+
+Associated messages
+
+   ?Window length must be greater than 0
+
+   Either XL or YL is less than or equal to zero.
+
+
+DISLIB Display library reference manual                        Page 19
+Windowing
+
+
+Name:  RSTOSC                       Mnemonic:  RaSter TO SCale
+
+Calling sequence:
+
+            CALL RSTOSC(PICT,IX,IY,SX,SY)
+
+   PICT     A valid picture pointer.
+   IX       A raster coordinate supplied by the user (in the range 0  to
+            1023)
+   IY       A raster coordinate supplied by the user.
+   SX       A scaled coordinate returned by the subroutine.
+   SY       A scaled coordinate returned by the subroutine.
+
+Description:
+
+   RSTOSC converts raster coordinates to scaled coordinates.  IX and  IY
+   are  raster coordinates supplied to the subroutine; SX and SY are the
+   corresponding  scaled  coordinates  returned  to  the  caller.   (The
+   scaling  is  as  defined by the current virtual and screen windows of
+   PICT.) The subroutine makes no check on the validity of IX and IY.
+
+
+Name:  SCTORS                       Mnemonic:  SCale TO RaSter
+
+Calling sequence:
+
+            CALL SCTORS(PICT,SX,SY,IX,IY)
+
+   PICT     A valid picture pointer.
+   SX       A scaled X-coordinate
+   SY       A scaled Y-coordinate
+   IX       A raster X-coordinate
+   IY       A raster Y-coordinate
+
+Description:
+
+   SCTORS converts scaled coordinates to raster coordinates.  SX and  SY
+   are  scaled  coordinates passed to the subroutine.  IX and IY are the
+   corresponding raster coordinates  returned  by  the  subroutine.   No
+   check  is  made for the validity of SX and SY, i.e.  if SX and SY are
+   outside the current virtual window then IX and IY will be outside the
+   screen window.
+DISLIB Display library reference manual                        Page 20
+Menu generation
+
+
+2.7  Menu Generation
+
+A set of subroutines exist to generate and process menus on the  screen.
+A  menu  is  a collection of character strings which are used to control
+the program via the light pen.  A typical setup would be to call  MENGEN
+to generate a menu, a light pen routine to see if a light pen detect has
+occurred and  MENIDX  to  find  which  menu  entry  was  detected.   The
+appropriate  code  would  be  called  to  process  the  light pen detect
+(possibly by using the index returned by  MENIDX  as  the  index  for  a
+computed  GO  TO).   MENRST  would then be called to reset the light pen
+before again calling a light pen subroutine.
+
+The area where a menu is to appear on the screen is specified by calling
+SCWNDO  before  calling  MENGEN.  The menu will appear completely within
+the screen window.  The character strings will be compressed or expanded
+as necessary to fit the window; thus it is essential to set a reasonable
+screen window for the particular menu desired.
+
+It is possible to have multiple menus appearing on  the  screen  at  one
+time; the only restrictions are that the screen windows of the menus not
+overlap and that there be a distinct work array used for each menu.   If
+multiple  menus are used, the procedure would be to call MENIDX for each
+menu on every light pen detect.
+
+An example of the use of the menu generation subroutines is in area FOR:
+on disk under the name DISP04.F4.
+
+
+DISLIB Display library reference manual                        Page 21
+Menu generation
+
+
+Name:  MENGEN                       Mnemonic:  MENu GENeration
+
+Calling sequence:
+
+            CALL MENGEN(PICT,LABEL,NCHAR,NROW,NCOL,IWORK)
+
+   PICT     A picture pointer where menu is to be stored
+   LABEL    An array containing the character data to be  used  for  the
+            menu.   The  dimensions  of LABEL are determined from NCHAR,
+            NROW, and NCOL.
+   NCHAR    The length of characters of the longest entry in LABEL.
+   NROW     The number of rows for the  menu  matrix  to  be  generated.
+            NROW equal 1 will have a single row for the menu.
+   NCOL     The number of columns for the menu matrix to  be  generated.
+            NCOL equal 1 will generate a single column for the menu.
+   IWORK    A work array of dimension 14 to be used by MENGEN and passed
+            to  MENIDX  and MENRST.  One array is required for each menu
+            generated.
+
+Description:
+
+   MENGEN will generate a menu matrix of character strings to be plotted
+   on  the  scope.   The menu may be used to control the program through
+   the use of the light pen.  LABEL is an array containing the character
+   data  to  be used for the menu.  NCHAR is the length in characters of
+   the longest string.  Since up to 5 characters can be  stored  in  one
+   word,  (NCHAR+4)/5  words  are  required  to  store each label entry.
+   LABEL should be dimensioned long enough to hold NROW*NCOL entries.
+
+   MENGEN will fill the entire screen window with the menu; typically  a
+   call to MENGEN is preceded by a call to SCWNDO to set the part of the
+   screen the menu is to occupy.  Since the  character  strings  may  be
+   compressed  or  expanded  to  fit  the  entire  screen  window; it is
+   essential that the screen window be reasonable for the  menu  chosen.
+   MENGEN will leave a blank between consecutive entries on one row.
+
+
+DISLIB Display library reference manual                        Page 22
+Menu generation
+
+
+Name:  MENIDX                       Mnemonic:  MENu InDeX
+
+Calling sequence:
+
+            CALL MENIDX(PICT,IX,IY,IWORK,INDEX)
+
+   PICT     The picture pointer on which the menu was drawn.
+   IX       The X-coordinate of the last  light  pen  detect  in  raster
+            units.
+   IY       The Y-coordinate of the last  light  pen  detect  in  raster
+            units.
+   IWORK    An array  dimensioned  14  which  has  been  initialized  by
+            MENGEN.
+   INDEX    The index into the label array  corresponding  to  the  menu
+            entry  which  was detected using the light pen.  If INDEX is
+            zero, the light pen detect did not occur within the menu.
+
+Description:
+
+   MENIDX will determine if the last light pen detect occurred within  a
+   menu  generated  by  MENGEN.  If it did, MENIDX will return the index
+   corresponding to the menu entry detected.  A box will be drawn around
+   the  menu  entry  on the screen to indicate that the light pen detect
+   has been recognized.
+
+
+Name:  MENRST                       Mnemonic:  MENu ReSeT
+
+Calling sequence:
+
+            CALL MENRST(PICT,ICODE,IWORK)
+
+   PICT     Picture pointer containing menu
+   ICODE    0 Remove box around label on menu
+            1 Leave box around label in menu.
+   IWORK    Work array of dimension 14 (which has been passed to  MENIDX
+            and MENGEN).
+
+Description:
+
+   MENRST is called to reset the light pen after processing a light  pen
+   detect.   It should be called before again checking to see if a light
+   pen detect has occurred; the purpose is to  avoid  possible  multiple
+   detects.  The box around the menu entry may be removed if ICODE is 0;
+   else it will remain on the screen.
+DISLIB Display library reference manual                        Page 23
+Point modify subroutines
+
+
+2.8  Point Modify Subroutines
+
+It is possible to dynamically change just a part of  a  picture.   There
+are three parameters which may be changed:  the position of some object,
+the intensity of the object, and whether the light pen  can  detect  the
+object.
+
+To do this, the beam position is defined by the MOVAF  subroutine  which
+sets  a  flag  variable  so that this position may later be moved by the
+MOVAC subroutine.  The part of the picture generated after calling MOVAF
+up  to  the  call of the first absolute subroutine (MOVA, PNTA, DRWA, or
+MOVAF again) will follow the beam position if it is modified.
+
+The procedure to be followed would be to call  MOVAF  with  the  desired
+initial  position  for  some  object;  to  define  the object using only
+relative subroutines; and then to call an  absolute  subroutine.   MOVAC
+may be then called to change the position of the object.
+
+This technique allows a part of a picture to move  dynamically,  perhaps
+in response to the light pen, without redefining the whole picture.
+
+The intensity and light pen detect status may be changed by calling  the
+subroutine  MPMPNT  before  calling  the  MOVAC subroutine; this has the
+effect of modifying the pointer variable  supplied  by  MOVAF.   If  the
+intensity and light pen enable status are dynamically changed; they will
+only be changed for the part of the picture up  to  the  first  absolute
+subroutine  call.   This  technique  allow  a  part  of  a picture to be
+intensified in response to a light pen detect; it will  allow  selective
+erase  (by  setting  intensity  to zero) of part of a picture; or it can
+allow blinking.
+
+This procedure of changing a single beam position to change the position
+of  an  object  is  known  as  "point  modify".  The normal clipping and
+windowing do not hold; the user must  insure  that  his  object  remains
+inside  the  screen  or screen window.  Moving the object off the screen
+will not generate an error message; the hardware wraparound  will  cause
+the object to appear at the opposite edge of the screen.
+
+Caution:  the level of error support with the point  modify  subroutines
+is  much lower than with the rest of the display library package.  It is
+very easy to cause "mysterious"  errors  if  the  subroutines  are  used
+incorrectly;  for  example  attempting  to modify a picture after it has
+been changed (and possibly redefined) using PICRST will randomly  modify
+storage.
+
+
+DISLIB Display library reference manual                        Page 24
+Point modify subroutines
+
+
+Name:  MOVAF                        Mnemonic:  MOVe Absolute and Flag
+
+Calling sequence:
+
+            CALL MOVAF(PICT,X,Y,KLOC)
+
+   PICT     A picture pointer
+   X        X coordinate where beam is to be moved
+   Y        Y coordinate where beam is to be moved
+   KLOC     Scalar variable of any type.  Returned by MOVAF
+
+Description:
+
+   MOVAF will generate a beam move that can be modified later by a  call
+   to  MOVAC.   All graphics generated by relative subroutines up to the
+   first occurrence of an absolute subroutine will  "follow"  the  beam.
+   If  the  intensity or light-pen enable setting is changed by the call
+   to MOVAC, the intensity and light pen enable setting will  revert  to
+   their  original  value  with the first absolute instruction.  X and Y
+   are determined relative to  the  current  scaling  defined  in  PICT;
+   however they are not clipped like the normal MOVA.
+
+
+Name:  MOVAC                        Mnemonic:  MOVe Absolute Change
+
+Calling sequence:
+
+            CALL MOVAC(PICT,X,Y,KLOC)
+
+   PICT     A picture pointer
+   X        X coordinate for new beam position
+   Y        Y coordinate for new beam position
+   KLOC     A pointer variable exactly as returned from MOVAF
+
+Description:
+
+   MOVAC will  change  a  move  instruction  that  has  been  previously
+   generated  by  MOVAF.   The pointer variable must be as returned from
+   MOVAF or as modified by MPMPNT.  The part of the picture generated by
+   relative  subroutine  calls  (MOVR,  DRWR,  or  PNTR) up to the first
+   absolute instruction, will follow the point.  The intensity and light
+   pen  enable  status  may  be changed by calling MPMPNT before calling
+   MOVAC.
+
+Associated messages:
+
+   ?Pointer not initialized properly
+   The fourth argument, KLOC, has not been defined previously by calling
+   MOVAF or it has been changed by the Fortran program.
+
+
+DISLIB Display library reference manual                        Page 25
+Point modify subroutines
+
+
+Name:  MPMPNT           Mnemonic:  Modify Point Modify PoiNTer
+
+Calling sequence:
+
+            CALL MPMPNT(INTENS,LP,KLOC)
+
+   INTENS   The new desired value for intensity (0-15)
+   LP       Light pen enable status (1=enable, 0=disable)
+   KLOC     Pointer value as returned from MOVAF
+
+Description:
+
+   MPMPNT may be used to change  the  intensity  and  light  pen  enable
+   status  of a part of a picture.  MPMPNT should be called before MOVAC
+   is called; it will only change the intensity and light pen status  of
+   the  data  generated  up to the first absolute subroutine call.  Only
+   the low order bit of the light pen status  argument  is  tested;  the
+   intensity is taken modulo 15.
+
+Associated messages:
+
+   ?Pointer not initialized properly
+   The third argument to MPMPNT is not in the proper format;  either  it
+   was  not set up by a call to MOVAF previously or it has been modified
+   by the program.
+DISLIB Display library reference manual                        Page 26
+Picture Parameters
+
+
+2.9  Picture Parameters
+
+
+Name:  SETINT                       Mnemonic:  SET INTensity
+
+Calling sequence:
+
+            CALL SETINT(PLOT,INTENS)
+
+   PLOT     A valid picture pointer.
+   INTENS   An integer number from 0 to 15.
+
+Description:
+
+   This  routine  sets  the  intensity  for  the  display   instructions
+   generated  after  to the call to this routine.  0 is the lowest value
+   and corresponds to the beam being almost off,  15  is  the  brightest
+   value.
+
+Default values:
+
+   If SETINT is not called, the default intensity is 5.
+
+Associated messages:
+
+   ?Intensity out of range
+   The second argument is not an integer number between 0 and 15.
+
+
+Name:  SETLP                        Mnemonic:  SET Light Pen
+
+Calling sequence:
+
+            CALL SETLP(PICPNT,LPFLAG)
+
+   PICPNT   A valid picture-pointer
+   LPFLAG   An integer number, either 0 or 1.
+
+Description:
+
+   This routine enables or disables lite-pen detection  of  the  display
+   instructions stored in this picture after this call.  The lite pen is
+   enabled if the argument is 1; it is disabled if the argument is 0.
+
+Default values:
+
+   If SETLP is not called, the default value is 1.
+
+Associated messages:
+
+   ?Argument must be 0 or 1
+
+   The second argument to SETLP must be 0 or 1.
+DISLIB Display library reference manual                        Page 27
+Picture Parameters
+
+
+Name:  SETCLP                       Mnemonic:  SET CLiPping flag
+
+Calling sequence:
+
+            CALL SETCLP(PICT,KLIPFG)
+
+   PICT     A valid picture pointer
+   KLIPFG   An integer between 0 and 2
+      0     Scissor all vectors so  that  nothing  appears  outside  the
+            bounds of the virtual window.
+      1     Print an error message if an attempt is made to plot  beyond
+            the  bounds of the virtual window.  The routine call will be
+            ignored.
+      2     Use the hardware wraparound  feature  (similiar  to  AELIB).
+            Vectors  plotted  off the screen will appear at the opposite
+            edge.
+
+Description:
+
+   This subroutine sets the value of the clipping flag for a  particular
+   picture.
+
+Default values:
+
+   If SETCLP is not called, the default value  is  0  (corresponding  to
+   scissoring of all data).
+
+Associated messages:
+
+   ?Flag must be between 0 and 2
+
+   The argument to SETCLP must be an integer number between 0 and 2.
+DISLIB Display library reference manual                        Page 28
+Picture Parameters
+
+
+Name:  RDPPRM                       Mnemonic:  ReaD Picture PaRaMeters
+
+Calling sequence:
+
+            CALL RDPPRM(PICT,ARRAY,N)
+
+   PICT     A picture pointer
+   ARRAY    An array where parameters are to be stored.
+   N        The size of the array.
+
+Description:
+
+   RDPPRM can be used to determine parameters about a  current  picture.
+   An  array  will  be  written  according to the table below.  N is the
+   number of values to return; it  may  be  less  than  the  maximum  if
+   determining  all  parameters  is not necesary.  Note that some of the
+   values  returned  are  INTEGER,  others  REAL.   It  is  the  Fortran
+   program's  responsibility  to  resolve  any  possible problems.  This
+   could be done, for example, by EQUIVALENCEing an INTEGER  to  a  REAL
+   array  and  passing one of them to the subroutine.  Items marked with
+   an asterisk (*) are settable by STPPRM.  Items  not  marked  with  an
+   asterisk but supplied by STPPRM will be ignored.
+
+   If RDPPRM is called with PICT = -1, the  default  picture  parameters
+   will  be read.  This can be used in conjunction with STPPRM to change
+   default parameters.
+DISLIB Display library reference manual                        Page 29
+Picture Parameters
+
+
+      _________ ____    ___________      Subscript Type    Description
+       1        Real    Imaginary beam position X coordinate
+       2        Real    Imaginary beam position Y coordinate
+       3        Integer Actual beam X position (raster units)
+       4        Integer Actual beam Y position (raster units)
+      *5        Integer Minimum x coordinate of  screen  window  (raster
+                        units).
+      *6        Integer Length of screen window in X direction in raster
+                        units.
+      *7        Integer Minimum Y coordinate of screen window in  raster
+                        units.
+      *8        Integer Length of screen window in Y direction in raster
+                        units.
+      *9        Real    Maximum coordinate virtual window in X direction
+      *10       Real    Minimum   coordinate   virtual   window   in   X
+                        direction.
+      *11       Real    Maximum coordinate virtual window in Y direction
+      *12       Real    Minimum coordinate virtual window in Y direction
+       13       Integer Number of  display  instructions  left  in  this
+                        block   before   core  allocation  occurs.   One
+                        display instruction  occupies  a  half  word  of
+                        storage.
+       14       Integer Total number of words of storage  used  by  this
+                        picture  for  display  instructions.   (same  as
+                        returned by LPICT).
+      *15       Integer Intensity of picture (0-15)
+      *16       Integer Light pen  detect  enable  (1  =  enabled,  0  =
+                        disabled).
+      *17       Integer Clipping flag (see SETCLP subroutine).
+
+
+DISLIB Display library reference manual                        Page 30
+Picture Parameters
+
+
+Name:  STPPRM                       Mnemonic:  SeT Picture PaRaMeters
+
+Calling sequence:
+
+            CALL STPPRM(PICT,ARRAY,N)
+
+   PICT     A picture pointer
+   ARRAY    An array containing picture parameters
+   N        The size of the array
+
+Description:
+
+   STPPRM can be used to set picture  parameters.   The  format  of  the
+   array  passed  to  STPPRM is identical to that of the array passed to
+   RDPPRM (preceding) except that items not marked with an asterisk  are
+   ignored.   Use  of RDPPRM and STPPRM allows the state of a picture to
+   be saved, then restored in a convenient fashion.  A typical procedure
+   would  be  to  call  RDPPRM with an array of size 17, to perform some
+   opertion on the picture (i.e.  change  scaling,  draw  vectors),  and
+   finally to restore the picture parameters with a call to STPPRM.
+
+   STPPRM can also be used to  change  the  default  parameters  of  all
+   pictures.   To  do  this  STPPRM  should  be  called with the picture
+   parameter equal to -1.  All pictures that are defined (i.e.  used  in
+   a call to a DISLIB subroutine) after the call to STPPRM will have the
+   default parameters specified by the call to  STPPRM.   Pictures  that
+   have already been defined will not be changed.  Typically this use of
+   STPPRM would immediately follow the call to INITT.
+
+
+
+2.10  Utility Functions
+
+
+
+Name:  BEAMX                        Mnemonic:  BEAM X position
+
+Calling sequence:
+
+            X=BEAMX(PICT)
+
+   PICT     A valid picture pointer
+
+Description:
+
+   This function returns the X-coordinate of  the  current  scaled  beam
+   position for the given picture.
+
+Restrictions:
+
+   This function will return an undefined value  if  called  immediately
+   after  a  call  to  a subroutine that changes scaling values (SETSCL,
+   VRWNDO, SCWNDO) and  before  new  data  has  been  plotted  for  that
+   picture.
+DISLIB Display library reference manual                        Page 31
+Utility functions
+
+
+Name:  BEAMY                        Mnemonic:  BEAM Y position
+
+Calling sequence:
+
+            Y=BEAMY(PICT)
+
+   PICT     A valid picture pointer
+
+Description:
+
+   This function returns the Y-coordinate of  the  current  scaled  beam
+   position for the given picture.
+
+Restrictions:
+
+   This function will return an undefined value  if  called  immediately
+   after  a  call  to  a subroutine that changes scaling values (SETSCL,
+   VRWNDO, SCWNDO) but  before  new  data  has  been  plotted  for  that
+   picture.
+
+
+Name:  BEAMXY                       Mnemonic:  BEAM X and Y coordinates
+
+Calling sequence:
+
+            CALL BEAMXY(PICT,X,Y)
+
+   PICT     A valid picture pointer
+   X        The X-coordinate of the current beam position
+   Y        The Y-coordinate of the current beam position
+
+Description:
+
+   This subroutine returns the coordinates of the  current  scaled  beam
+   position for the given picture.
+
+Restrictions:
+
+   This subroutine will return undefined values  if  called  immediately
+   after  a  call  to a subroutine which changes scaling values (SETSCL,
+   SCWNDO, VRWNDO)  but  before  additional  data  is  plotted  for  the
+   picture.
+
+
+DISLIB Display library reference manual                        Page 32
+Utility functions
+
+
+Name:  PINITF           Mnemonic:  Picture INITialization Flag
+
+Calling sequence:
+
+            LOGICAL LVAR,PINITF
+            LVAR=PINITF(PICT)
+
+   PICT     A variable of type logical,real, or integer.
+
+Description:
+
+   This function returns .TRUE.  if the  argument  is  a  valid  picture
+   pointer  (used  previously  in  a  call  to  a DISLIB subroutine) and
+   .FALSE.  otherwise.  Note that if PICT  is  zero,  .FALSE.   will  be
+   returned.
+
+
+Name:  PBNDF                        Mnemonic:  Picture BouND Flag
+
+Calling sequence:
+
+            LOGICAL LVAR,PBNDF
+            LVAR=PBNDF(PICT)
+
+   PICT     A valid picture pointer.
+
+Description:
+
+   This function returns .TRUE.   if  the  beam  position  is  currently
+   outside  the  range of the scope and the clipping flag has value zero
+   (vectors outside of scope are clipped).  The function returns .FALSE.
+   if  the  beam  is  inside the range of the scope or the clipping flag
+   does not have the value zero.  In other words, if PBDNF has the value
+   .FALSE.  the end point of the last vector (or the last point or move)
+   was not plotted.
+
+
+Name:  DISAVF                       Mnemonic:  DISplay AVailable Flag
+
+Calling sequence:
+
+            CALL DISAVF(LFLAG)
+
+   LFLAG    A logical variable, .TRUE.  or .FALSE.
+
+Description:
+
+   This subroutine will determine if the display is available.   If  the
+   display  is  unavailable, LVAR is returned .FALSE., if the display is
+   available and has been successfully  initialized,  LVAR  is  returned
+   .TRUE.
+
+
+DISLIB Display library reference manual                        Page 33
+Utility functions
+
+
+Name:  LPICT                        Mnemonic:  Length of PICTure
+
+Calling sequence:
+
+            ILEN=LPICT(PICPNT)
+
+   PICPNT   A valid picture pointer
+
+Description:
+
+   LPICT returns the length of the display buffer for the picture passed
+   to  it.  This value can be used in estimating the number to be passed
+   as the third argument to PICTUR; this  is  in  order  to  efficiently
+   allocate storage for production programs.
+
+
+Name:  DISPRT                       Mnemonic:  DISplay PRinT
+
+Calling sequence:
+
+            CALL DISPRT
+
+Description:
+
+   DISPRT will  print  a  readable  dump  of  the  display  instructions
+   currently  being  displayed.   It is intended primarily for debugging
+   DISLIB.
+
+
+
+3  ERROR DIAGNOSTICS
+
+Error messages appear in one of two  forms,  depending  on  whether  the
+"production"  or  the  "debug"  version  of  DISLIB  is used.  Using the
+production version  will  decrease  the  program  core  requirement  and
+improve speed but will result in a much abbreviated error handling.  The
+debug error message is of the form:
+
+            ?DSLcode message
+            Routine=name(arg list)
+            more information
+
+where "name" is the name of the subroutine that detected the  error  and
+arg  list  is  the  actual  parameters  passed to it.  "code" is a three
+character mnemonic for the error  (see  table  below).   The  production
+error message is of the form
+
+            ?DISLIB ERROR code
+
+where "code" is a three character mnemonic for the error.  The codes are
+taken from the table below.
+DISLIB Display library reference manual                        Page 34
+Error codes
+
+
+3.1  Error Codes
+
+    The following  is  a  list  of  the  error  codes  produced  by  the
+    "production"  version of DISLIB, along with their explanations.  The
+    names in parentheses are the  subroutines  which  can  generate  the
+    diagnostic message.
+
+
+A01 Argument must be 0 or 1
+    In a call to the SETLP subroutine, the lightpen flag must be zero or
+    one.  (SETLP)
+
+
+BPU Beam position not yet defined
+    The beam position has not been defined previously by a call to PNTA,
+    MOVA  or MOVAF.  The subroutine call is deleted.  (MOVR, PNTR, DRWA,
+    or DRWR)
+
+
+CLE Core length error
+    This message is fatal and is not expected to  occur.   Please  bring
+    the teletype printout and program listing to the system staff.
+
+
+CMS Cannot call MOVAF with a subpicture
+    This message should not occur with this version of DISLIB (MOVAF).
+
+
+DMM Difference in maximum and minimum is too small
+    The minimum and maximum values defined for the  virtual  window  are
+    invalid.  Either a maximum value is less than the minimum specified,
+    or the maximum is not greater than 1.0E-35 plus the minimum.
+
+
+DNA Device DIS is not available
+    The display is not available to this job.  (DYNADD,DISPLAY)
+
+
+DVR Distortion value out of range
+    The distortion value specified is not in the range 0.1 to 10.0.  The
+    subroutine call is deleted.  (SETDST)
+
+
+F02 Flag must be between 0 and 2
+    The clipping flag must be between 0 and 2.  (SETCLP)
+
+
+ILM Invalid last mode
+    The STINS.  subroutine has detected an invalid  mode  for  the  last
+    display  instruction  stored.   This  message  is  fatal  and is not
+    expected to occur.  Please bring the teletype printout  and  program
+    listing to a member of the system staff.
+DISLIB Display library reference manual                        Page 35
+Error codes
+
+
+INC Invalid number of characters
+    A maximum of 100 characters may be specified in one call (CHRPLT).
+
+
+IOR Intensity out of range
+    The intensity specified must be in the range 0 to 15.  (SETINT)
+
+
+NFC No free IO channels
+    There are no free I/O channels on which to initialize  the  display.
+    A  maximum  of  fifteen  I/O  devices  can be open at one time.  The
+    programmer should close one of his devices before attempting to  use
+    the display.  (DYNADD,DISPLAY)
+
+
+NSI Invalid number of significant digits
+    The number of sigificant digits specified is invalid.  It must be in
+    the range 1 to 9.  (NUMPLT,NUMBER)
+
+
+OSW Outside screen window
+    CHRPLT was called with the current beam position outside the  screen
+    window.   The  programmer  should insure that the beam is within the
+    screen window before calling  CHRPLT.   This  message  can  also  be
+    generated by calling NUMPLT, since NUMPLT calls CHRPLT.  (CHRPLT)
+
+
+PBB
+PBS Attempt to plot beyond bounds of scope
+    The clipping flag has value 1, and  an  attempt  was  made  to  plot
+    outside  the  current  virtual  window.   (This  message  is for the
+    programmers reference only.) (MOVA, MOVR, DRWA, DRWR, PNTA, PNTR)
+
+
+PND Picture not defined
+    An attempt has been made to call a DISLIB picture  routine  with  an
+    argument  that  is not a valid picture pointer, zero, or a character
+    string.  This message can be caused by any routine which requires  a
+    picture  pointer as its first argument.  The programmer has probably
+    forgotten to initialize the picture pointer.
+
+
+PNI Pointer not initialized properly
+    The point modify pointer has not been properly defined by a call  to
+    MOVAF prior to execution of this subroutine (MOVAC,MPMPNT)
+
+
+PNV Picture not valid
+    The first argument to PICTUR is not a valid picture pointer or zero.
+    The  probable  cause is that the picture pointer has not been set to
+    zero (PICTUR).
+
+
+DISLIB Display library reference manual                        Page 36
+Error codes
+
+
+PRD Picture reference deleted
+    A reference to a  picture  which  has  not  been  defined  has  been
+    deleted.  (DISPLAY)
+
+
+WLG Window length greater than zero
+    The extent of the virtual window must be greater than zero in both X
+    and Y directions (VRWNDO).
+
+
+WPI Window parameters invalid
+    The window parameters defining the screen window are  invalid.   The
+    screen  window  must  reside  completely within the physical screen,
+    i.e.  between 0 and 1023 in both X and Y.  (SWINDO)
+%RUNOFF-W-DX1, In-core indexing (.DO INDEX/.PRINT INDEX) is no longer supported.
+%RUNOFF-W-DX2, Instead, specify RUNOFF/INTERMEDIATE and .REQUIRE 'file.RNX' here.
+
